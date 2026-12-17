@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pomoc Zdalna by Paker</string>
+    <string name="no_camera">Brak zgody na kamerę – możesz wczytać zdjęcie kodu.</string>
+    <string name="no_projection">Nie zezwolono na udostępnienie ekranu, więc połączenie odrzucono.</string>
+    <string name="ch_host">Pomoc zdalna</string>
+    <string name="ch_request">Prośby o połączenie</string>
+    <string name="n_listening">Gotowe do połączeń</string>
+    <string name="n_session">Połączono: %1$s – Twój ekran jest udostępniany</string>
+    <string name="n_disconnect">Rozłącz</string>
+    <string name="n_request">Prośba o połączenie – dotknij, aby odpowiedzieć</string>
+    <string name="acc_desc">Pozwala osobie, którą zaakceptujesz do pomocy zdalnej, dotykać, przesuwać, pisać i naciskać Wstecz lub Ekran główny na tym urządzeniu. Działa tylko w czasie połączenia zaakceptowanego z poziomem „Sterowanie” lub „Pełny dostęp”. Nic nie jest zbierane ani wysyłane gdzie indziej.</string>
+</resources>

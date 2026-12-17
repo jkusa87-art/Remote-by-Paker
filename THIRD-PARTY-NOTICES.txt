@@ -1,0 +1,15 @@
+Pomoc Zdalna by Paker / Remote Help by Paker – składniki obce / third-party components
+
+qrcode-generator (shared/qrcode.js) – MIT License – Copyright (c) 2009 Kazuhiko Arase
+  https://github.com/kazuhikoarase/qrcode-generator
+jsQR (shared/jsQR.js) – Apache License 2.0 – Copyright Cozmo Ltd.
+  https://github.com/cozmo/jsQR
+Electron (wersja na komputer) – MIT License – Copyright (c) Electron contributors, GitHub Inc.
+  Zawiera Chromium (licencje w pliku LICENSES.chromium.html dołączanym do programu).
+WebRTC (Android: io.getstream:stream-webrtc-android) – BSD 3-Clause (WebRTC project authors) / Apache License 2.0 (Stream)
+  https://webrtc.googlesource.com/src  https://github.com/GetStream/webrtc-android
+OkHttp (Android) – Apache License 2.0 – Copyright Square, Inc.
+AndroidX WebKit (Android) – Apache License 2.0 – The Android Open Source Project
+
+Pełne teksty licencji MIT i Apache 2.0: https://opensource.org/licenses/MIT , https://www.apache.org/licenses/LICENSE-2.0
+"QR Code" is a registered trademark of DENSO WAVE INCORPORATED.

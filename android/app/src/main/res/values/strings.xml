@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Remote Help by Paker</string>
+    <string name="no_camera">No camera permission – you can load a picture of the code.</string>
+    <string name="no_projection">Screen sharing was not allowed, so the connection was declined.</string>
+    <string name="ch_host">Remote help</string>
+    <string name="ch_request">Connection requests</string>
+    <string name="n_listening">Ready for connections</string>
+    <string name="n_session">Connected: %1$s – your screen is being shared</string>
+    <string name="n_disconnect">Disconnect</string>
+    <string name="n_request">Connection request – tap to answer</string>
+    <string name="acc_desc">Lets the person you accepted for remote help tap, swipe, type and press Back or Home on this device. It works only during a connection you accepted with “Control” or “Full access”. Nothing is collected or sent anywhere else.</string>
+</resources>

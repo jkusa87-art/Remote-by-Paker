@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ajuda remota by Paker</string>
+    <string name="no_camera">Sem permissão de câmera – você pode carregar uma foto do código.</string>
+    <string name="no_projection">O compartilhamento de tela não foi permitido, então a conexão foi recusada.</string>
+    <string name="ch_host">Ajuda remota</string>
+    <string name="ch_request">Pedidos de conexão</string>
+    <string name="n_listening">Pronto para conexões</string>
+    <string name="n_session">Conectado: %1$s – sua tela está sendo compartilhada</string>
+    <string name="n_disconnect">Desconectar</string>
+    <string name="n_request">Pedido de conexão – toque para responder</string>
+    <string name="acc_desc">Permite que a pessoa que você aceitou para ajuda remota toque, deslize, digite e pressione Voltar ou Início neste aparelho. Funciona só durante uma conexão aceita com “Controle” ou “Acesso total”. Nada é coletado nem enviado para outro lugar.</string>
+</resources>

@@ -1,0 +1,773 @@
+/* Pomoc Zdalna by Paker — interfejs (komputer: Electron, Android: WebView, strona: przeglądarka) */
+(function () {
+  'use strict';
+  const R = window.PakerRTC;
+  const desktop = !!window.paker, android = !!window.PakerAndroid;
+  const isTv = android && !!(window.PakerAndroid.isTv && window.PakerAndroid.isTv());
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('paker-remote-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('paker-remote-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } },
+  };
+
+  /* ====================== język ====================== */
+  const I = window.PakerI18n;
+  const LANG = I.pick(store.get('lang', '') || (function () { try { return localStorage.getItem('paker-lang') || ''; } catch (e) { return ''; } })(), navigator.languages && navigator.languages.length ? navigator.languages : navigator.language);
+  const T = I.translator(LANG);
+  const NAME = I.APP_NAMES[LANG] || I.APP_NAMES.en;
+  document.documentElement.lang = LANG;
+  document.title = NAME;
+  if (android && window.PakerAndroid.setLang) window.PakerAndroid.setLang(LANG);
+  if (desktop && window.paker.setLang) window.paker.setLang(LANG);
+
+  /* ====================== ustawienia ====================== */
+  const cfg = Object.assign({
+    id: '', token: '', name: '', permPw: '', unattended: false, unattendedLevel: 2, allow: true,
+    signal: '', turnUrl: '', turnUser: '', turnPass: '', want: 2,
+  }, store.get('cfg', {}));
+  if (!cfg.id) { cfg.id = R.newId(); cfg.token = R.hex(crypto.getRandomValues(new Uint8Array(8))); }
+  if (!cfg.name) cfg.name = (desktop && window.paker.hostname) ? window.paker.hostname() : (android && window.PakerAndroid.deviceName ? window.PakerAndroid.deviceName() : '');
+  const saveCfg = () => store.set('cfg', cfg);
+  saveCfg();
+  let otp = R.newPassword();
+  function iceServers() {
+    const ice = R.DEFAULTS.ice.slice();
+    if (cfg.turnUrl) ice.push({ urls: cfg.turnUrl.split(/[\s,]+/).filter(Boolean), username: cfg.turnUser, credential: cfg.turnPass });
+    return ice;
+  }
+  const signalUrl = () => cfg.signal || R.DEFAULTS.signal;
+  const myOs = desktop ? (window.paker.platform ? window.paker.platform() : 'desktop') : android ? (isTv ? 'androidtv' : 'android') : 'web';
+  const OS_NAME = { win32: 'Windows', linux: 'Linux', darwin: 'macOS', android: 'Android', androidtv: 'Android TV', web: T('przeglądarka') };
+  const LVL = { 1: T('Tylko podgląd'), 2: T('Sterowanie'), 3: T('Pełny dostęp') };
+  const LVL_DESC = {
+    1: T('Widzi ekran, ale niczego nie kliknie.'),
+    2: T('Może używać myszy, klawiatury i schowka.'),
+    3: T('Jak sterowanie, a do tego: przesyłanie plików, programy, ustawienia, ponowne uruchomienie i zasłonięcie ekranu.'),
+  };
+  const maxLevel = desktop ? (window.paker.canControl && window.paker.canControl() ? 3 : 1) : android ? 3 : 1;
+
+  /* ====================== układ ====================== */
+  const ic = (p) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const IC = {
+    copy: ic('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
+    refresh: ic('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'),
+    gear: ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+    chat: ic('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),
+    file: ic('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/>'),
+    kbd: ic('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
+    screen: ic('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>'),
+    eye: ic('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    eyeoff: ic('<path d="M17.9 17.9A10 10 0 0 1 12 19c-6.5 0-10-7-10-7a18 18 0 0 1 5.1-5.9M9.9 4.2A9 9 0 0 1 12 4c6.5 0 10 7 10 7a18 18 0 0 1-2.2 3.2M1 1l22 22"/>'),
+    tools: ic('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'),
+    full: ic('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>'),
+    fit: ic('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
+    clip: ic('<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>'),
+    x: ic('<path d="M18 6 6 18M6 6l12 12"/>'),
+    back: ic('<path d="M15 18l-6-6 6-6"/>'),
+    home: ic('<circle cx="12" cy="12" r="8"/>'),
+    apps: ic('<rect x="5" y="5" width="14" height="14" rx="2"/>'),
+    qr: ic('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>'),
+    scan: ic('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>'),
+    plug: ic('<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"/>'),
+  };
+
+  $('#app').innerHTML = `
+  <header>
+    <img class="logo" id="hlogo" src="icon.png" alt="">
+    <div class="ttl"><h1>${esc(NAME)}</h1><small>${T('połącz się i pomóż – albo poproś o pomoc')}</small></div>
+    <div class="sp"></div>
+    <select id="lang" class="langsel" data-notr aria-label="${T('Język')}">${Object.keys(I.NAMES).map((c) => `<option value="${c}"${c === LANG ? ' selected' : ''}>${I.NAMES[c]}</option>`).join('')}</select>
+    <button class="ibtn" id="setBtn" title="${T('Ustawienia')}" aria-label="${T('Ustawienia')}">${IC.gear}</button>
+    <span data-theme-slot></span>
+  </header>
+  <main id="home">
+    <section class="card" id="me">
+      <h2><span class="dot" id="dot"></span>${T('To urządzenie')} <span class="sp"></span><small id="netState" class="muted"></small></h2>
+      <div class="pad">
+        <div class="hero" id="heroBox"><img id="heroImg" src="icon.png" alt=""><p>${T('Podaj osobie, która ma Ci pomóc, ten numer i hasło.')}</p></div>
+        <div class="kv"><label>${T('Twoje ID')}</label><div class="big" id="myId"></div><button class="ibtn" id="cpId" title="${T('Kopiuj')}">${IC.copy}</button></div>
+        <div class="kv"><label>${T('Hasło jednorazowe')}</label><div class="big mono" id="myPw"></div><button class="ibtn" id="cpPw" title="${T('Kopiuj')}">${IC.copy}</button><button class="ibtn" id="newPw" title="${T('Nowe hasło')}">${IC.refresh}</button></div>
+        <button class="btn wide" id="showQr">${IC.qr} ${T('Pokaż kod QR do połączenia')}</button>
+        <label class="chk" id="allowRow"><input type="checkbox" id="allow"> <span>${T('Pozwól na połączenia z tym urządzeniem')}</span></label>
+        <div id="hostNote" class="note"></div>
+        <div id="andPerm" class="perm" hidden></div>
+        <div id="sessions"></div>
+      </div>
+    </section>
+    <section class="card" id="other">
+      <h2>${T('Połącz z innym urządzeniem')}</h2>
+      <div class="pad">
+        <form id="conForm" autocomplete="off">
+          <label class="fl">${T('ID drugiego urządzenia')}<input id="cId" inputmode="numeric" placeholder="123 456 789" required></label>
+          <label class="fl">${T('Hasło')}<input id="cPw" type="password" autocomplete="off" required></label>
+          <div class="fl">${T('O jaki dostęp prosisz')}
+            <div class="seg" id="wantSeg" role="radiogroup">${[1, 2, 3].map((l) => `<button type="button" role="radio" data-l="${l}">${LVL[l]}</button>`).join('')}</div>
+            <small class="muted" id="wantDesc"></small>
+          </div>
+          <div class="cbtns"><button class="btn pri wide" id="conBtn" type="submit">${IC.plug} ${T('Połącz')}</button>
+          <button class="btn wide" id="scanQr" type="button">${IC.scan} ${T('Zeskanuj kod QR')}</button></div>
+        </form>
+        <h3>${T('Ostatnie połączenia')}</h3>
+        <ul class="list" id="recent"></ul>
+        <button class="more" id="recentMore" hidden></button>
+      </div>
+    </section>
+  </main>
+  <div id="view" hidden>
+    <div class="vbar" id="vbar">
+      <button class="ibtn" id="vClose" title="${T('Rozłącz')}">${IC.x}</button>
+      <span class="vname" id="vName"></span><span class="chip" id="vLevel"></span>
+      <span class="sp"></span>
+      <select id="vDisp" hidden></select>
+      <span id="vAnd" hidden><button class="ibtn" data-nav="back" title="${T('Wstecz')}">${IC.back}</button><button class="ibtn" data-nav="home" title="${T('Ekran główny')}">${IC.home}</button><button class="ibtn" data-nav="recents" title="${T('Ostatnie aplikacje')}">${IC.apps}</button></span>
+      <button class="ibtn" id="vKeys" title="${T('Klawisze specjalne')}">${IC.kbd}</button>
+      <button class="ibtn" id="vClip" title="${T('Schowek')}">${IC.clip}</button>
+      <button class="ibtn" id="vFile" title="${T('Wyślij plik')}">${IC.file}</button>
+      <button class="ibtn" id="vChat" title="${T('Czat')}">${IC.chat}<i class="badge" id="vBadge" hidden></i></button>
+      <button class="ibtn" id="vPriv" title="${T('Zasłoń ekran')}">${IC.eyeoff}</button>
+      <button class="ibtn" id="vTools" title="${T('Narzędzia zaawansowane')}">${IC.tools}</button>
+      <button class="ibtn" id="vFit" title="${T('Dopasuj / rzeczywisty rozmiar')}">${IC.fit}</button>
+      <button class="ibtn" id="vFull" title="${T('Pełny ekran')}">${IC.full}</button>
+    </div>
+    <div class="vwrap" id="vwrap" tabindex="0">
+      <video id="vid" autoplay playsinline muted></video>
+      <div class="vcur" id="vcur" hidden></div>
+      <div class="vmsg" id="vmsg"></div>
+      <input id="vInput" class="vinput" autocomplete="off" autocapitalize="off" spellcheck="false" aria-hidden="true">
+    </div>
+    <aside class="drawer" id="drawer" hidden></aside>
+  </div>
+  <div class="modal" id="modal" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+  <div class="toast" id="toast" hidden></div>`;
+
+  if (android) $('#hlogo').hidden = false;
+  $('#lang').addEventListener('change', (e) => { store.set('lang', e.target.value); try { localStorage.setItem('paker-lang', e.target.value); } catch (x) { /* nic */ } location.reload(); });
+  /* animowana ikona w środku okna (jak w całej rodzinie Paker) */
+  const anim = new Image(); anim.onload = () => { $('#heroImg').src = anim.src; }; anim.src = 'icon-anim.webp';
+
+  /* ====================== drobiazgi ====================== */
+  let toastT;
+  function toast(s, ms) { const t = $('#toast'); t.textContent = s; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms || 2600); }
+  async function copy(s) {
+    try {
+      if (desktop && window.paker.clipWrite) window.paker.clipWrite(s);
+      else if (android && window.PakerAndroid.copy) window.PakerAndroid.copy(s);
+      else await navigator.clipboard.writeText(s);
+      toast(T('Skopiowano'));
+    } catch (e) { toast(T('Nie udało się skopiować')); }
+  }
+  let modalResolve = null;
+  function modal(html, init) {
+    return new Promise((res) => {
+      if (modalResolve) modalResolve(null);
+      modalResolve = res;
+      $('#dlg').innerHTML = html; $('#modal').hidden = false;
+      const close = (v) => { if (modalResolve !== res) return; modalResolve = null; $('#modal').hidden = true; $('#dlg').innerHTML = ''; res(v); };
+      $$('[data-close]', $('#dlg')).forEach((b) => b.addEventListener('click', () => close(b.dataset.close === '' ? null : b.dataset.close)));
+      if (init) init($('#dlg'), close);
+      const f = $('#dlg [autofocus]') || $('#dlg button.pri') || $('#dlg button'); if (f) setTimeout(() => f.focus(), 30);
+      modal.close = close;
+    });
+  }
+  $('#modal').addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.close && !$('#dlg [data-noesc]')) modal.close(null); });
+  const info = (title, text) => modal(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row end"><button class="btn pri" data-close="ok">${T('OK')}</button></div>`);
+  function fmtSize(n) { const u = ['B', 'kB', 'MB', 'GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + ' ' + u[i]; }
+  function saveIncoming(f) {
+    if (desktop && window.paker.saveFile) return window.paker.saveFile(f.name, f.bytes).then((p) => { if (p) toast(T('Zapisano: {p}', { p }), 5000); });
+    if (android && window.PakerAndroid.saveFile) { const p = window.PakerAndroid.saveFile(f.name, R.b64(f.bytes)); if (p) toast(T('Zapisano: {p}', { p }), 5000); return Promise.resolve(); }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([f.bytes])); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    return Promise.resolve();
+  }
+  function pickFile() {
+    return new Promise((res) => {
+      const inp = document.createElement('input'); inp.type = 'file';
+      inp.onchange = async () => { const f = inp.files[0]; if (!f) return res(null); res({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }); };
+      inp.click();
+    });
+  }
+
+  /* ====================== to urządzenie (host) ====================== */
+  $('#myId').textContent = R.fmtId(cfg.id);
+  let qrRedraw = null;
+  const showPw = () => { $('#myPw').textContent = otp; if (qrRedraw) qrRedraw(); };
+  showPw();
+  $('#cpId').onclick = () => copy(cfg.id);
+  $('#cpPw').onclick = () => copy(otp);
+  $('#newPw').onclick = () => { otp = R.newPassword(); showPw(); if (backend && backend.passwords) backend.passwords(); };
+  $('#allow').checked = !!cfg.allow;
+
+  function passwords() { const a = [{ pw: otp, permanent: false }]; if (cfg.permPw) a.push({ pw: cfg.permPw, permanent: true }); return a; }
+  function setNet(state) {
+    const d = $('#dot'); d.className = 'dot ' + state;
+    $('#netState').textContent = { on: T('gotowe do połączeń'), off: T('łączenie z siecią…'), stop: T('połączenia wyłączone') }[state] || '';
+  }
+
+  /* --- prośba o dostęp: decyzja osoby przy tym urządzeniu --- */
+  function decide(req) {
+    if (req.permanent && cfg.unattended) return Promise.resolve(Math.min(cfg.unattendedLevel, maxLevel));
+    if (desktop && window.paker.attention) window.paker.attention();
+    if (android && window.PakerAndroid.attention) window.PakerAndroid.attention();
+    const lv = Math.min(req.want, maxLevel);
+    const opts = [1, 2, 3].filter((l) => l <= maxLevel).map((l) => `<label class="opt"><input type="radio" name="lv" value="${l}"${l === lv ? ' checked' : ''}><span><b>${LVL[l]}</b><small>${LVL_DESC[l]}</small></span></label>`).join('');
+    const p = modal(`<h3>${T('Prośba o połączenie')}</h3>
+      <p><b>${esc(req.name || T('(bez nazwy)'))}</b> ${req.os ? '· ' + esc(OS_NAME[req.os] || req.os) : ''}<br>${T('chce połączyć się z tym urządzeniem i prosi o: {l}.', { l: '<b>' + LVL[req.want] + '</b>' })}</p>
+      <div class="warn">${T('Akceptuj tylko, jeśli znasz tę osobę i sam(a) poprosiłeś(-aś) o pomoc. Nikt z banku, policji ani urzędu nie prosi o zdalny dostęp.')}</div>
+      <div class="opts">${opts}</div>
+      <p class="muted" id="cnt"></p>
+      <div class="row end"><button class="btn danger" data-close="0">${T('Odrzuć')}</button><button class="btn pri" id="okLv">${T('Akceptuj')}</button></div>`, (d, close) => {
+      $('#okLv', d).onclick = () => close($('input[name=lv]:checked', d).value);
+      let s = 60; const tick = () => { const c = $('#cnt', d); if (!c) return clearInterval(t); c.textContent = T('Automatyczne odrzucenie za {s} s', { s }); if (--s < 0) { clearInterval(t); close('0'); } };
+      const t = setInterval(tick, 1000); tick();
+    });
+    if (req.session && req.session.on) req.session.on('closed', () => { if (modal.close) modal.close('0'); });
+    return p.then((v) => Number(v) || 0);
+  }
+
+  /* --- zaplecze hosta: JS (komputer, strona) albo natywne (Android) --- */
+  let backend = null;
+  class JsBackend {
+    constructor() { this.h = null; this.listeners = {}; this.clipLast = ''; }
+    on(e, f) { (this.listeners[e] = this.listeners[e] || []).push(f); }
+    emit(e, ...a) { (this.listeners[e] || []).forEach((f) => f(...a)); }
+    start() {
+      const P = window.paker;
+      const h = this.h = new R.Host({
+        signal: signalUrl(), ice: iceServers(), id: cfg.id, token: cfg.token, name: cfg.name, os: myOs,
+        getPasswords: passwords, decide,
+        caps: (l) => ({
+          control: l >= 2 && maxLevel >= 2, clipboard: l >= 2 && !!desktop, files: l >= 3, privacy: l >= 3 && !!(desktop && P.privacy && P.platform() === 'win32'),
+          programs: l >= 3 && !!(desktop && P.platform() === 'win32'), actions: l >= 3 && desktop ? (P.platform() === 'win32' ? ['settings', 'control', 'taskmgr', 'lock', 'restart'] : ['lock']) : [], kind: desktop ? 'desktop' : 'web',
+        }),
+        displays: async () => (desktop ? (await P.sources()).map((s, i) => ({ i, name: s.name, w: s.w, h: s.h })) : [{ i: 0, name: T('Ekran') }]),
+        media: async (i) => {
+          if (desktop) {
+            const src = (await P.sources())[i] || (await P.sources())[0];
+            P.useDisplay(src.display_id, i);
+            return navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: src.id, maxWidth: src.w || 3840, maxHeight: src.h || 2160, maxFrameRate: 30 } } });
+          }
+          if (this._webStream && this._webStream.active) return this._webStream.clone();
+          this._webStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
+          return this._webStream.clone();
+        },
+        handle: (m, s) => this.handle(m, s),
+      });
+      h.on('online', () => this.emit('net', 'on'));
+      h.on('offline', () => this.emit('net', 'off'));
+      h.on('taken', () => { cfg.id = R.newId(); cfg.token = R.hex(crypto.getRandomValues(new Uint8Array(8))); saveCfg(); location.reload(); });
+      h.on('badpw', () => { otp = R.newPassword(); showPw(); });
+      h.on('change', () => {
+        for (const s of h.sessions.values()) if (!s._wired) {
+          s._wired = true;
+          s.on('chat', (txt) => this.emit('chat', s.src, txt));
+          s.on('file', (f) => saveIncoming(f));
+          s.on('closed', () => { if (s.privacy) this.privacy(false); this.emit('change'); });
+        }
+        this.emit('change');
+      });
+      h.start();
+      if (desktop && P.clipRead) this.clipT = setInterval(() => {
+        const t = P.clipRead(); if (!t || t === this.clipLast) return; this.clipLast = t;
+        for (const s of h.active()) if (s.level >= 2) s.send({ t: 'clip', s: t.slice(0, 100000) });
+      }, 1200);
+      if (desktop && P.onBar) P.onBar((a) => { if (a === 'disconnect') this.disconnectAll(); if (a === 'unblank') this.privacy(false); });
+    }
+    stop() { if (this.h) this.h.stop(); this.h = null; clearInterval(this.clipT); this.privacy(false); this.emit('net', 'stop'); this.emit('change'); }
+    passwords() { /* hasła czytane przy każdej próbie */ }
+    sessions() { return this.h ? this.h.active().map((s) => ({ sid: s.src, name: s.peerName, os: s.peerOs, level: s.level })) : []; }
+    get(sid) { return this.h && this.h.sessions.get(sid); }
+    setLevel(sid, l) { const s = this.get(sid); if (s) { if (l < 3 && s.privacy) this.privacy(false); s.setLevel(l); } }
+    disconnect(sid) { const s = this.get(sid); if (s) s.close('local'); }
+    disconnectAll() { if (this.h) for (const s of this.h.active()) s.close('local'); }
+    chat(sid, txt) { const s = this.get(sid); if (s) s.send({ t: 'chat', s: txt }); }
+    sendFile(sid, f, prog) { const s = this.get(sid); return s ? s.sendFile(f.name, f.bytes, prog) : null; }
+    privacy(on) {
+      if (!this.h) on = false;
+      if (desktop && window.paker.privacy) window.paker.privacy(!!on);
+      if (this.h) for (const s of this.h.sessions.values()) { if (s.privacy !== !!on && s.level) s.send({ t: 'privacy', on: !!on }); s.privacy = !!on; }
+      this.emit('change');
+    }
+    async handle(m, s) {
+      const P = window.paker, L = s.level;
+      if (m.t === 'in') { if (L >= 2 && maxLevel >= 2 && desktop) P.input(m); return; }
+      if (m.t === 'clip') { if (L >= 2 && desktop) { this.clipLast = String(m.s || ''); P.clipWrite(this.clipLast); } return; }
+      if (L < 3 || !desktop) return;
+      if (m.t === 'privacy') { this.privacy(!!m.on); return; }
+      if (m.t === 'programs') { s.send({ t: 'programs', list: await P.programs() }); return; }
+      if (m.t === 'uninstall') { const r = await P.uninstall(String(m.id)); s.send({ t: 'info', k: r ? 'uninstall-started' : 'uninstall-failed' }); return; }
+      if (m.t === 'action') { const r = await P.action(String(m.a)); s.send({ t: 'info', k: r ? 'action-ok' : 'action-failed', a: m.a }); }
+    }
+  }
+
+  class AndroidBackend {
+    constructor() { this.listeners = {}; this.list = []; this.pending = {}; }
+    on(e, f) { (this.listeners[e] = this.listeners[e] || []).push(f); }
+    emit(e, ...a) { (this.listeners[e] || []).forEach((f) => f(...a)); }
+    conf() { return JSON.stringify({ signal: signalUrl(), key: R.DEFAULTS.key, ice: iceServers(), id: R.PREFIX + cfg.id, token: cfg.token, name: cfg.name, os: myOs, passwords: passwords(), unattended: cfg.unattended, unattendedLevel: cfg.unattendedLevel }); }
+    start() {
+      window.PakerHostEvent = (json) => {
+        let ev; try { ev = JSON.parse(json); } catch (e) { return; }
+        if (ev.e === 'net') this.emit('net', ev.s);
+        else if (ev.e === 'taken') { cfg.id = R.newId(); cfg.token = R.hex(crypto.getRandomValues(new Uint8Array(8))); saveCfg(); location.reload(); }
+        else if (ev.e === 'badpw') { otp = R.newPassword(); showPw(); this.passwords(); }
+        else if (ev.e === 'request') {
+          const fake = { on: (x, f) => { this.pending[ev.sid] = f; } };
+          decide({ name: ev.name, os: ev.os, want: ev.want, permanent: ev.permanent, session: fake }).then((l) => { delete this.pending[ev.sid]; window.PakerAndroid.hostDecide(ev.sid, l); });
+        } else if (ev.e === 'gone') { const f = this.pending[ev.sid]; if (f) f(); }
+        else if (ev.e === 'sessions') { this.list = ev.list || []; this.emit('change'); }
+        else if (ev.e === 'chat') this.emit('chat', ev.sid, ev.s);
+        else if (ev.e === 'file') toast(T('Zapisano: {p}', { p: ev.path }), 5000);
+        else if (ev.e === 'perm') renderAndPerm();
+      };
+      window.PakerAndroid.hostStart(this.conf());
+    }
+    stop() { window.PakerAndroid.hostStop(); this.list = []; this.emit('net', 'stop'); this.emit('change'); }
+    passwords() { window.PakerAndroid.hostConfig(this.conf()); }
+    sessions() { return this.list; }
+    setLevel(sid, l) { window.PakerAndroid.hostSetLevel(sid, l); }
+    disconnect(sid) { window.PakerAndroid.hostDisconnect(sid); }
+    disconnectAll() { this.list.forEach((s) => this.disconnect(s.sid)); }
+    chat(sid, txt) { window.PakerAndroid.hostChat(sid, txt); }
+    sendFile(sid, f) { window.PakerAndroid.hostSendFile(sid, f.name, R.b64(f.bytes)); return Promise.resolve(true); }
+  }
+
+  const chats = {}; /* sid -> [{me, s}] */
+  function renderSessions() {
+    const box = $('#sessions'); const list = backend ? backend.sessions() : [];
+    if (desktop && window.paker.sessionBar) {
+      const priv = backend && backend.h && Array.from(backend.h.sessions.values()).some((s) => s.privacy);
+      window.paker.sessionBar(list.length ? { names: list.map((s) => s.name || '?').join(', '), level: LVL[Math.max(...list.map((s) => s.level))], privacy: !!priv, t: { disconnect: T('Rozłącz'), unblank: T('Odsłoń ekran'), connected: T('Połączono:'), blanked: T('Osoba pomagająca zasłoniła Twój ekran.') } } : null);
+    }
+    if (!list.length) { box.innerHTML = ''; return; }
+    box.innerHTML = `<h3>${T('Aktywne połączenia')}</h3>` + list.map((s) => `<div class="sess" data-sid="${esc(s.sid)}">
+      <div class="srow"><b>${esc(s.name || T('(bez nazwy)'))}</b><span class="muted">${esc(OS_NAME[s.os] || s.os || '')}</span><span class="sp"></span>
+      <select class="slv" aria-label="${T('Poziom dostępu')}">${[1, 2, 3].filter((l) => l <= maxLevel).map((l) => `<option value="${l}"${l === s.level ? ' selected' : ''}>${LVL[l]}</option>`).join('')}</select></div>
+      <div class="srow"><button class="btn sm" data-a="chat">${IC.chat} ${T('Czat')}</button><button class="btn sm" data-a="file">${IC.file} ${T('Wyślij plik')}</button><span class="sp"></span><button class="btn sm danger" data-a="end">${T('Rozłącz')}</button></div></div>`).join('');
+    $$('.sess', box).forEach((el) => {
+      const sid = el.dataset.sid;
+      $('.slv', el).onchange = (e) => backend.setLevel(sid, Number(e.target.value));
+      $('[data-a=end]', el).onclick = () => backend.disconnect(sid);
+      $('[data-a=chat]', el).onclick = () => openChat(sid, (txt) => backend.chat(sid, txt));
+      $('[data-a=file]', el).onclick = async () => { const f = await pickFile(); if (f) { await backend.sendFile(sid, f); toast(T('Wysłano: {n}', { n: f.name })); } };
+    });
+  }
+
+  function openChat(sid, send, inView) {
+    const msgs = chats[sid] = chats[sid] || [];
+    const html = `<h3>${T('Czat')}</h3><div class="chatlog" id="chatlog"></div><form class="row" id="chatForm"><input id="chatIn" autofocus autocomplete="off" placeholder="${T('Napisz wiadomość…')}"><button class="btn pri">${T('Wyślij')}</button></form>`;
+    const render = (root) => { const lg = $('#chatlog', root); if (!lg) return; lg.innerHTML = msgs.map((m) => `<div class="msg ${m.me ? 'me' : ''}">${esc(m.s)}</div>`).join('') || `<div class="muted">${T('Brak wiadomości.')}</div>`; lg.scrollTop = 1e9; };
+    const wire = (root) => {
+      render(root);
+      $('#chatForm', root).onsubmit = (e) => { e.preventDefault(); const v = $('#chatIn', root).value.trim(); if (!v) return; send(v); msgs.push({ me: true, s: v }); $('#chatIn', root).value = ''; render(root); };
+    };
+    openChat.render = () => render(inView ? $('#drawer') : $('#dlg'));
+    openChat.sid = sid;
+    if (inView) { const d = $('#drawer'); d.innerHTML = `<button class="ibtn dclose" id="dClose">${IC.x}</button>` + html; d.hidden = false; $('#dClose').onclick = () => { d.hidden = true; openChat.sid = null; }; wire(d); setTimeout(() => $('#chatIn', d).focus(), 30); }
+    else modal(html + `<div class="row end"><button class="btn" data-close="">${T('Zamknij')}</button></div>`, (d) => wire(d)).then(() => { openChat.sid = null; });
+  }
+  function gotChat(sid, s, inView) {
+    const msgs = chats[sid] = chats[sid] || []; msgs.push({ me: false, s });
+    if (openChat.sid === sid) openChat.render();
+    else if (inView) { $('#vBadge').hidden = false; toast(s, 4000); }
+    else toast(T('Nowa wiadomość: {s}', { s }), 5000);
+    if (desktop && window.paker.attention && !inView) window.paker.attention();
+  }
+
+  function renderAndPerm() {
+    const el = $('#andPerm'); if (!android || !window.PakerAndroid.permState) { el.hidden = true; return; }
+    let st = {}; try { st = JSON.parse(window.PakerAndroid.permState()); } catch (e) { /* nic */ }
+    el.hidden = false;
+    el.innerHTML = `<div class="prow"><span>${st.access ? '✔' : '✖'} ${T('Sterowanie dotykiem (usługa ułatwień dostępu)')}</span>${st.access ? '' : `<button class="btn sm" id="pAcc">${T('Włącz')}</button>`}</div>
+      ${st.notif === false ? `<div class="prow"><span>✖ ${T('Powiadomienia (potrzebne, by działać w tle)')}</span><button class="btn sm" id="pNot">${T('Włącz')}</button></div>` : ''}
+      ${st.access ? '' : `<small class="muted">${T('Bez tej usługi druga osoba będzie tylko widzieć ekran. Jeśli Android jej nie pokazuje: Ustawienia › Aplikacje › Pomoc Zdalna › ⋮ › Zezwól na ustawienia z ograniczeniami.')}</small>`}`;
+    const a = $('#pAcc', el); if (a) a.onclick = () => window.PakerAndroid.openAccessibility();
+    const n = $('#pNot', el); if (n) n.onclick = () => window.PakerAndroid.askNotifications();
+  }
+
+  function startHost() {
+    if (!backend) {
+      backend = android ? new AndroidBackend() : new JsBackend();
+      backend.on('net', setNet);
+      backend.on('change', renderSessions);
+      backend.on('chat', (sid, s) => gotChat(sid, s, false));
+    }
+    if (!desktop && !android) { setNet('stop'); return; } /* przeglądarka: udostępnianie na żądanie */
+    backend.start();
+    setNet('off');
+  }
+  function hostNote() {
+    const n = $('#hostNote');
+    if (!desktop && !android) n.innerHTML = `${T('W przeglądarce można tylko pokazać ekran (bez sterowania). Pełna pomoc działa w programie na Windows i Androida.')} <button class="btn sm" id="webShare">${IC.screen} ${T('Pokaż mój ekran')}</button>`;
+    else if (desktop && maxLevel < 3) n.textContent = T('Na tym systemie druga osoba może tylko oglądać ekran.');
+    else n.textContent = isTv ? T('Na telewizorze sterowanie obejmuje dotknięcia, Wstecz i Ekran główny.') : '';
+    const ws = $('#webShare'); if (ws) ws.onclick = async () => {
+      try { backend._webStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false }); } catch (e) { return; }
+      backend._webStream.getVideoTracks()[0].onended = () => { backend.stop(); ws.hidden = false; };
+      if (!backend.h) { backend.start(); setNet('off'); } ws.hidden = true;
+    };
+  }
+  $('#allow').addEventListener('change', (e) => {
+    cfg.allow = e.target.checked; saveCfg();
+    if (cfg.allow) startHost(); else if (backend) backend.stop();
+  });
+  hostNote();
+  if (android) { renderAndPerm(); document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAndPerm(); }); }
+  if (desktop || android) { if (cfg.allow) startHost(); else { startHost(); backend.stop(); } }
+  else { $('#allowRow').hidden = true; backend = new JsBackend(); backend.on('net', setNet); backend.on('change', renderSessions); backend.on('chat', (sid, s) => gotChat(sid, s, false)); setNet('stop'); }
+
+  /* ====================== kod QR ======================
+     Kod zawiera link do wersji w przeglądarce z ID i hasłem w części po „#” (nie trafia ona na żaden serwer).
+     Zeskanowany aparatem telefonu otwiera stronę albo aplikację i od razu łączy. */
+  const WEB_URL = 'https://jkusa87-art.github.io/Remote-by-Paker/';
+  const linkFor = () => WEB_URL + '#id=' + cfg.id + '&pw=' + encodeURIComponent(otp);
+  function parseLink(text) {
+    const m = /[#?&]id=(\d{9})(?:&pw=([^&\s]+))?/.exec(String(text || ''));
+    return m ? { id: m[1], pw: m[2] ? decodeURIComponent(m[2]) : '' } : null;
+  }
+  function qrCanvas(text, px) {
+    const q = qrcode(0, 'M'); q.addData(text); q.make();
+    const n = q.getModuleCount(), m = 4, k = Math.floor(px / (n + 2 * m)), c = document.createElement('canvas');
+    c.width = c.height = k * (n + 2 * m); const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (q.isDark(r, col)) g.fillRect((col + m) * k, (r + m) * k, k, k);
+    c.className = 'qrc'; return c;
+  }
+  $('#showQr').onclick = () => {
+    let url = linkFor();
+    modal(`<h3>${T('Kod QR do połączenia')}</h3><p class="muted">${T('Osoba pomagająca skanuje ten kod aparatem telefonu albo przyciskiem „Zeskanuj kod QR” w programie. Kod zawiera ID i hasło jednorazowe – pokazuj go tylko osobie, której ufasz.')}</p>
+      <div class="qrbox" id="qrBox"></div><p class="center big" id="qrId"></p>
+      <div class="row end"><button class="btn" id="qrCopy">${IC.copy} ${T('Kopiuj link')}</button><button class="btn pri" data-close="">${T('Zamknij')}</button></div>`, (d) => {
+      const draw = () => { url = linkFor(); const b = $('#qrBox', d); if (!b) return; b.innerHTML = ''; b.appendChild(qrCanvas(url, 300)); $('#qrId', d).textContent = R.fmtId(cfg.id) + '  ·  ' + otp; };
+      draw(); qrRedraw = draw;
+      $('#qrCopy', d).onclick = () => copy(url);
+    }).then(() => { qrRedraw = null; });
+  };
+  function scanQr() {
+    let stream = null, stop = false;
+    const end = () => { stop = true; if (stream) stream.getTracks().forEach((t) => t.stop()); };
+    modal(`<h3>${T('Zeskanuj kod QR')}</h3><p class="muted">${T('Skieruj kamerę na kod QR wyświetlony na drugim urządzeniu.')}</p>
+      <div class="scanbox"><video id="scV" playsinline muted></video><div class="scline"></div></div><p class="bad" id="scErr" hidden></p>
+      <div class="row"><button class="btn" id="scFile">${T('Ze zdjęcia…')}</button><span class="sp"></span><button class="btn" data-close="">${T('Anuluj')}</button></div>`, async (d, close) => {
+      const found = (txt) => { const l = parseLink(txt); if (!l) return false; end(); close(null); useLink(l); return true; };
+      const decode = (img, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h); const r = jsQR(g.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' }); return r && r.data; };
+      $('#scFile', d).onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => { const f = i.files[0]; if (!f) return; const im = new Image(); im.onload = () => { const sc = Math.min(1, 1200 / Math.max(im.width, im.height)); const t = decode(im, Math.round(im.width * sc), Math.round(im.height * sc)); if (!t || !found(t)) { $('#scErr', d).hidden = false; $('#scErr', d).textContent = T('Nie znaleziono kodu połączenia.'); } URL.revokeObjectURL(im.src); }; im.src = URL.createObjectURL(f); }; i.click(); };
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
+        const v = $('#scV', d); v.srcObject = stream; await v.play();
+        const tick = () => {
+          if (stop || !v.videoWidth) { if (!stop) requestAnimationFrame(tick); return; }
+          const sc = Math.min(1, 640 / v.videoWidth), t = decode(v, Math.round(v.videoWidth * sc), Math.round(v.videoHeight * sc));
+          if (t && found(t)) return;
+          setTimeout(() => requestAnimationFrame(tick), 120);
+        };
+        tick();
+      } catch (e) { $('#scErr', d).hidden = false; $('#scErr', d).textContent = T('Nie udało się włączyć kamery. Możesz wczytać zdjęcie kodu.'); }
+    }).then(end);
+  }
+  $('#scanQr').onclick = scanQr;
+  function useLink(l) {
+    $('#cId').value = R.fmtId(l.id); $('#cPw').value = l.pw || '';
+    if (l.id === cfg.id) { toast(T('To jest ID tego urządzenia.')); return; }
+    if (l.pw) connectTo(l.id, l.pw, cfg.want || 2); else $('#cPw').focus();
+  }
+  /* link otwarty z kodu (strona: część po #, Android: link przekazany przez aplikację) */
+  window.PakerOpenLink = (u) => { const l = parseLink(u); if (l) useLink(l); };
+  setTimeout(() => { const l = parseLink(location.hash); if (l) { history.replaceState(null, '', location.pathname); useLink(l); } }, 0);
+  $('#cId').addEventListener('paste', (e) => { const l = parseLink((e.clipboardData || window.clipboardData).getData('text')); if (l) { e.preventDefault(); useLink(l); } });
+
+  /* ====================== połącz z innym ====================== */
+  const setWant = (l) => { cfg.want = l; saveCfg(); $$('#wantSeg button').forEach((b) => { const on = Number(b.dataset.l) === l; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); $('#wantDesc').textContent = LVL_DESC[l]; };
+  $$('#wantSeg button').forEach((b) => b.addEventListener('click', () => setWant(Number(b.dataset.l))));
+  setWant(cfg.want || 2);
+  $('#cId').addEventListener('input', (e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 9); e.target.value = R.fmtId(v); });
+
+  let recentOpen = false;
+  function renderRecent() {
+    const list = store.get('recent', []); const ul = $('#recent');
+    const shown = recentOpen ? list : list.slice(0, 3);
+    ul.innerHTML = shown.length ? shown.map((r, i) => `<li><button class="rc" data-i="${i}"><b>${esc(r.name || R.fmtId(r.id))}</b><small>${esc(R.fmtId(r.id))}${r.os ? ' · ' + esc(OS_NAME[r.os] || r.os) : ''}</small></button><button class="ibtn sm" data-del="${i}" title="${T('Usuń z listy')}">${IC.x}</button></li>`).join('') : `<li class="empty muted">${T('Tu pojawią się urządzenia, z którymi się łączysz.')}</li>`;
+    const more = $('#recentMore'); more.hidden = list.length <= 3; more.textContent = recentOpen ? T('Pokaż mniej') : T('Pokaż więcej');
+    $$('[data-i]', ul).forEach((b) => b.onclick = () => { const r = list[Number(b.dataset.i)]; $('#cId').value = R.fmtId(r.id); $('#cPw').value = ''; $('#cPw').focus(); });
+    $$('[data-del]', ul).forEach((b) => b.onclick = () => { list.splice(Number(b.dataset.del), 1); store.set('recent', list); renderRecent(); });
+  }
+  $('#recentMore').onclick = () => { recentOpen = !recentOpen; renderRecent(); };
+  renderRecent();
+  function remember(id, name, os) {
+    const list = store.get('recent', []).filter((r) => r.id !== id);
+    list.unshift({ id, name, os, t: Date.now() }); store.set('recent', list.slice(0, 50)); renderRecent();
+  }
+
+  $('#conForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = $('#cId').value.replace(/\D/g, ''); const pw = $('#cPw').value;
+    if (id.length !== 9) { toast(T('ID ma 9 cyfr.')); $('#cId').focus(); return; }
+    if (id === cfg.id) { toast(T('To jest ID tego urządzenia.')); return; }
+    if (!pw) { $('#cPw').focus(); return; }
+    connectTo(id, pw, cfg.want || 2);
+  });
+
+  /* ====================== sesja sterowania ====================== */
+  const REASON = {
+    nosignal: T('Brak połączenia z serwerem pośredniczącym. Sprawdź internet.'),
+    nopeer: T('Urządzenie o tym ID jest niedostępne. Sprawdź numer i czy program jest tam uruchomiony.'),
+    badpw: T('Nieprawidłowe hasło.'),
+    locked: T('Zbyt wiele nieudanych prób. Spróbuj za kilka minut.'),
+    denied: T('Druga osoba odrzuciła połączenie.'),
+    busy: T('Urządzenie jest zajęte innymi połączeniami.'),
+    remote: T('Druga strona zakończyła połączenie.'),
+    net: T('Połączenie zostało przerwane.'),
+    error: T('Nie udało się nawiązać połączenia.'),
+    timeout: T('Upłynął czas oczekiwania.'),
+  };
+  let C = null; let fit = true; let lastMove = 0; let pendingMove = null; let cur = { x: 0.5, y: 0.5 };
+  const vid = $('#vid'), wrap = $('#vwrap');
+
+  function connectTo(id, pw, want) {
+    if (C) C.close('local');
+    const c = C = new R.Controller({ signal: signalUrl(), ice: iceServers(), target: id, password: pw, want, name: cfg.name || T('(bez nazwy)'), os: myOs });
+    $('#home').hidden = true; $('#view').hidden = false; document.body.classList.add('inview');
+    $('#vName').textContent = R.fmtId(id); $('#vLevel').textContent = ''; $('#vmsg').textContent = T('Łączenie…'); $('#vmsg').hidden = false;
+    $('#drawer').hidden = true; $('#vBadge').hidden = true; chats.view = [];
+    toolbar();
+    c.on('phase', (p) => { $('#vmsg').textContent = { signal: T('Łączenie…'), peer: T('Szukam urządzenia…'), auth: T('Sprawdzanie hasła…'), wait: T('Czekam, aż druga osoba zaakceptuje połączenie…') }[p] || ''; });
+    c.on('accepted', (m) => {
+      $('#vName').textContent = (c.peerName || R.fmtId(id)); $('#vmsg').textContent = T('Uruchamianie obrazu…');
+      remember(id, c.peerName, c.peerOs); toolbar(); wrap.focus();
+      if (m.level < want) toast(T('Druga osoba przyznała mniejszy dostęp: {l}', { l: LVL[m.level] }), 5000);
+    });
+    c.on('level', (m) => { toolbar(); toast(T('Zmieniono poziom dostępu: {l}', { l: LVL[m.level] }), 4000); });
+    c.on('stream', (st) => { vid.srcObject = st; vid.play().catch(() => {}); });
+    vid.onplaying = () => { $('#vmsg').hidden = true; };
+    c.on('msg', (m) => {
+      if (m.t === 'chat') gotChat('view', String(m.s || ''), true);
+      else if (m.t === 'clip') { const s = String(m.s || ''); if (desktop) window.paker.clipWrite(s); else if (android && window.PakerAndroid.copy) window.PakerAndroid.copy(s); else navigator.clipboard && navigator.clipboard.writeText(s).catch(() => {}); c.lastClip = s; toast(T('Schowek z drugiego urządzenia jest gotowy do wklejenia.')); }
+      else if (m.t === 'privacy') { c.privacy = !!m.on; toolbar(); toast(m.on ? T('Ekran drugiej osoby jest zasłonięty.') : T('Ekran drugiej osoby jest odsłonięty.')); }
+      else if (m.t === 'display') { $('#vDisp').value = String(m.i); }
+      else if (m.t === 'programs') showPrograms(m.list || []);
+      else if (m.t === 'file-refused') toast(T('Druga strona nie przyjmuje plików przy tym poziomie dostępu.'));
+      else if (m.t === 'info') {
+        const k = { 'uninstall-started': T('Uruchomiono odinstalowanie. Jeśli pojawi się okno systemu z pytaniem o zgodę, musi je potwierdzić osoba przy tamtym komputerze.'), 'uninstall-failed': T('Nie udało się uruchomić odinstalowania.'), 'action-ok': T('Gotowe.'), 'action-failed': T('Nie udało się.'), nomedia: T('Druga strona nie udostępniła obrazu.'), ended: T('Udostępnianie obrazu zostało zatrzymane.'), 'noaccess': T('Na tamtym urządzeniu nie włączono usługi ułatwień dostępu – możesz tylko oglądać.') }[m.k];
+        if (k) toast(k, 6000);
+      }
+    });
+    c.on('file', (f) => saveIncoming(f));
+    c.on('closed', (r) => {
+      if (C !== c) return;
+      C = null; vid.srcObject = null; exitFull();
+      $('#view').hidden = true; $('#home').hidden = false; document.body.classList.remove('inview');
+      if (r !== 'local') info(T('Połączenie zakończone'), REASON[r] || REASON.remote);
+    });
+    c.connect();
+  }
+
+  function toolbar() {
+    const c = C; if (!c) return;
+    const caps = c.caps || {}, L = c.level || 0, isAnd = /android/.test(c.peerOs || '');
+    $('#vLevel').textContent = L ? LVL[L] : '';
+    $('#vAnd').hidden = !(L >= 2 && isAnd && caps.control);
+    $('#vKeys').hidden = !(L >= 2 && caps.control);
+    $('#vClip').hidden = !(L >= 2 && caps.clipboard);
+    $('#vFile').hidden = !(L >= 3 && caps.files);
+    $('#vPriv').hidden = !(L >= 3 && caps.privacy);
+    $('#vPriv').innerHTML = c.privacy ? IC.eye : IC.eyeoff; $('#vPriv').title = c.privacy ? T('Odsłoń ekran') : T('Zasłoń ekran');
+    $('#vPriv').classList.toggle('on', !!c.privacy);
+    $('#vTools').hidden = !(L >= 3 && (caps.programs || (caps.actions || []).length));
+    $('#vChat').hidden = !L;
+    const ds = c.displays || []; const sel = $('#vDisp');
+    sel.hidden = ds.length < 2; sel.innerHTML = ds.map((d) => `<option value="${d.i}">${esc(d.name || T('Ekran {n}', { n: d.i + 1 }))}${d.w ? ' (' + d.w + '×' + d.h + ')' : ''}</option>`).join('');
+    wrap.classList.toggle('ctl', L >= 2 && !!caps.control);
+    $('#vcur').hidden = !(isTv && L >= 2);
+  }
+  $('#vDisp').onchange = (e) => C && C.send({ t: 'display', i: Number(e.target.value) });
+  $('#vClose').onclick = () => { if (C) C.close('local'); };
+  $('#vFit').onclick = () => { fit = !fit; wrap.classList.toggle('real', !fit); };
+  function exitFull() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+  $('#vFull').onclick = () => { if (document.fullscreenElement) exitFull(); else $('#view').requestFullscreen().catch(() => {}); };
+  $('#vChat').onclick = () => { $('#vBadge').hidden = true; if (!$('#drawer').hidden && openChat.sid === 'view') { $('#drawer').hidden = true; openChat.sid = null; return; } openChat('view', (s) => C && C.send({ t: 'chat', s }), true); };
+  $('#vFile').onclick = async () => {
+    const f = await pickFile(); if (!f || !C) return;
+    toast(T('Wysyłanie: {n}…', { n: f.name }), 60000);
+    const ok = await C.sendFile(f.name, f.bytes, (p) => { $('#toast').textContent = T('Wysyłanie: {n}…', { n: f.name }) + ' ' + Math.round(p * 100) + '%'; });
+    toast(ok ? T('Wysłano: {n}', { n: f.name }) : T('Nie udało się wysłać pliku.'));
+  };
+  $('#vPriv').onclick = () => {
+    if (!C) return;
+    if (!C.privacy) modal(`<h3>${T('Zasłoń ekran')}</h3><p>${T('Monitor drugiej osoby zrobi się czarny, a Ty nadal będziesz widzieć jej pulpit. Ona zobaczy komunikat i w każdej chwili może ekran odsłonić albo zakończyć połączenie.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="1">${T('Zasłoń')}</button></div>`).then((v) => { if (v && C) C.send({ t: 'privacy', on: true }); });
+    else C.send({ t: 'privacy', on: false });
+  };
+  $('#vClip').onclick = () => modal(`<h3>${T('Schowek')}</h3><p class="muted">${T('Tekst skopiowany na drugim urządzeniu trafia tu samoczynnie. Tu możesz wysłać tekst do jego schowka.')}</p>
+      <textarea id="clipTx" rows="5" autofocus>${esc(C && C.lastClip || '')}</textarea>
+      <div class="row end"><button class="btn" data-close="">${T('Zamknij')}</button><button class="btn" id="clipPaste">${T('Wklej z mojego schowka')}</button><button class="btn pri" id="clipSend">${T('Wyślij do schowka')}</button></div>`, (d, close) => {
+    $('#clipPaste', d).onclick = async () => { try { $('#clipTx', d).value = desktop ? window.paker.clipRead() : await navigator.clipboard.readText(); } catch (e) { toast(T('Brak dostępu do schowka – wklej tekst ręcznie (Ctrl+V).')); } };
+    $('#clipSend', d).onclick = () => { if (C) C.send({ t: 'clip', s: $('#clipTx', d).value }); close(null); toast(T('Wysłano do schowka.')); };
+  });
+  const COMBOS = [
+    ['Win', ['MetaLeft']], ['Alt+Tab', ['AltLeft', 'Tab']], ['Win+D', ['MetaLeft', 'KeyD']], ['Win+R', ['MetaLeft', 'KeyR']], ['Win+E', ['MetaLeft', 'KeyE']], ['Win+I', ['MetaLeft', 'KeyI']],
+    ['Ctrl+Shift+Esc', ['ControlLeft', 'ShiftLeft', 'Escape']], ['Alt+F4', ['AltLeft', 'F4']], ['Ctrl+C', ['ControlLeft', 'KeyC']], ['Ctrl+V', ['ControlLeft', 'KeyV']], ['Ctrl+Z', ['ControlLeft', 'KeyZ']], ['Esc', ['Escape']], ['Enter', ['Enter']], ['PrtSc', ['PrintScreen']],
+  ];
+  $('#vKeys').onclick = () => {
+    const isAnd = /android/.test(C && C.peerOs || '');
+    const btns = isAnd ? '' : COMBOS.map((c, i) => `<button class="btn sm" data-k="${i}">${c[0]}</button>`).join('');
+    const nav = isAnd ? ['back', 'home', 'recents', 'notifications', 'quick', 'power', 'lock'].map((a) => `<button class="btn sm" data-n="${a}">${{ back: T('Wstecz'), home: T('Ekran główny'), recents: T('Ostatnie aplikacje'), notifications: T('Powiadomienia'), quick: T('Szybkie ustawienia'), power: T('Menu zasilania'), lock: T('Zablokuj ekran') }[a]}</button>`).join('') : '';
+    modal(`<h3>${T('Klawisze specjalne')}</h3><div class="keys">${btns}${nav}</div>
+      <form class="row" id="txForm"><input id="txIn" placeholder="${T('Wpisz tekst do wysłania…')}" autocomplete="off"><button class="btn pri">${T('Wyślij tekst')}</button></form>
+      <div class="row end"><button class="btn" data-close="">${T('Zamknij')}</button></div>`, (d, close) => {
+      $$('[data-k]', d).forEach((b) => b.onclick = () => { C && C.send({ t: 'in', e: 'combo', keys: COMBOS[Number(b.dataset.k)][1] }); close(null); });
+      $$('[data-n]', d).forEach((b) => b.onclick = () => { C && C.send({ t: 'in', e: 'nav', a: b.dataset.n }); close(null); });
+      $('#txForm', d).onsubmit = (e) => { e.preventDefault(); const v = $('#txIn', d).value; if (v && C) C.send({ t: 'in', e: 'txt', s: v }); close(null); };
+    });
+  };
+  $$('#vAnd [data-nav]').forEach((b) => b.onclick = () => C && C.send({ t: 'in', e: 'nav', a: b.dataset.nav }));
+  $('#vTools').onclick = () => {
+    const caps = (C && C.caps) || {}; const acts = caps.actions || [];
+    const name = { settings: T('Ustawienia systemu'), control: T('Panel sterowania'), taskmgr: T('Menedżer zadań'), lock: T('Zablokuj komputer'), restart: T('Uruchom ponownie') };
+    modal(`<h3>${T('Narzędzia zaawansowane')}</h3><div class="keys">
+      ${caps.programs ? `<button class="btn" id="tProg">${T('Zainstalowane programy…')}</button>` : ''}
+      ${acts.map((a) => `<button class="btn${a === 'restart' ? ' danger' : ''}" data-a="${a}">${name[a] || a}</button>`).join('')}</div>
+      <div class="row end"><button class="btn" data-close="">${T('Zamknij')}</button></div>`, (d, close) => {
+      const p = $('#tProg', d); if (p) p.onclick = () => { close(null); C.send({ t: 'programs' }); toast(T('Wczytywanie listy programów…')); };
+      $$('[data-a]', d).forEach((b) => b.onclick = async () => {
+        const a = b.dataset.a; close(null);
+        if (a === 'restart') { const ok = await modal(`<h3>${T('Uruchom ponownie')}</h3><p>${T('Komputer drugiej osoby uruchomi się ponownie, a połączenie zostanie przerwane. Po ponownym uruchomieniu ktoś musi tam znów otworzyć program.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn danger" data-close="1">${T('Uruchom ponownie')}</button></div>`); if (!ok) return; }
+        C && C.send({ t: 'action', a });
+      });
+    });
+  };
+  function showPrograms(list) {
+    let q = '';
+    modal(`<h3>${T('Zainstalowane programy')}</h3><input id="pq" placeholder="${T('Szukaj…')}" autofocus><ul class="list progs" id="pl"></ul><div class="row end"><button class="btn" data-close="">${T('Zamknij')}</button></div>`, (d) => {
+      const draw = () => {
+        const f = list.filter((p) => !q || (p.name + ' ' + (p.pub || '')).toLowerCase().includes(q)).slice(0, 400);
+        $('#pl', d).innerHTML = f.map((p) => `<li><div><b>${esc(p.name)}</b><small>${esc([p.ver, p.pub].filter(Boolean).join(' · '))}</small></div><button class="btn sm danger" data-u="${esc(p.id)}">${T('Odinstaluj')}</button></li>`).join('') || `<li class="muted">${T('Brak wyników.')}</li>`;
+        $$('[data-u]', d).forEach((b) => b.onclick = async () => {
+          const p = list.find((x) => x.id === b.dataset.u);
+          if (await confirmBox(T('Odinstalować „{n}”?', { n: p.name }), T('Odinstaluj'))) C && C.send({ t: 'uninstall', id: p.id });
+          showPrograms(list);
+        });
+      };
+      $('#pq', d).oninput = (e) => { q = e.target.value.toLowerCase(); draw(); };
+      draw();
+    });
+  }
+  const confirmBox = (text, ok) => modal(`<p>${esc(text)}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn danger" data-close="1">${esc(ok)}</button></div>`).then((v) => !!v);
+
+  /* --- wejście: mysz, dotyk, klawiatura, pilot --- */
+  function rel(ev) {
+    const r = vid.getBoundingClientRect(), vw = vid.videoWidth || 16, vh = vid.videoHeight || 9;
+    let w = r.width, h = r.height, ox = r.left, oy = r.top;
+    if (fit) { const s = Math.min(r.width / vw, r.height / vh); w = vw * s; h = vh * s; ox += (r.width - w) / 2; oy += (r.height - h) / 2; }
+    return { x: Math.min(1, Math.max(0, (ev.clientX - ox) / w)), y: Math.min(1, Math.max(0, (ev.clientY - oy) / h)) };
+  }
+  const canCtl = () => C && C.level >= 2 && C.caps && C.caps.control;
+  const send = (m) => { if (canCtl()) C.send(Object.assign({ t: 'in' }, m)); };
+  function flushMove() { if (pendingMove) { send(pendingMove); pendingMove = null; } lastMove = performance.now(); }
+  const BTN = { 0: 'left', 1: 'middle', 2: 'right' };
+  let touchMode = false, lp = null, tStart = null, twoY = null;
+  wrap.addEventListener('pointerdown', (e) => {
+    if (!canCtl() || e.pointerType === 'touch') return;
+    wrap.focus(); e.preventDefault(); wrap.setPointerCapture(e.pointerId);
+    const p = rel(e); flushMove(); send({ e: 'mm', x: p.x, y: p.y }); send({ e: 'md', b: BTN[e.button] || 'left', x: p.x, y: p.y });
+  });
+  wrap.addEventListener('pointermove', (e) => {
+    if (!canCtl() || e.pointerType === 'touch') return;
+    const p = rel(e); pendingMove = { e: 'mm', x: p.x, y: p.y };
+    if (performance.now() - lastMove > 16) flushMove(); else { clearTimeout(flushMove.t); flushMove.t = setTimeout(flushMove, 20); }
+  });
+  wrap.addEventListener('pointerup', (e) => { if (!canCtl() || e.pointerType === 'touch') return; e.preventDefault(); flushMove(); const p = rel(e); send({ e: 'mu', b: BTN[e.button] || 'left', x: p.x, y: p.y }); });
+  wrap.addEventListener('contextmenu', (e) => { if (canCtl()) e.preventDefault(); });
+  wrap.addEventListener('wheel', (e) => { if (!canCtl()) return; e.preventDefault(); const k = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 400 : 1; send({ e: 'wh', dx: Math.round(e.deltaX * k), dy: Math.round(e.deltaY * k) }); }, { passive: false });
+  /* dotyk: stuknięcie = klik, przytrzymanie = prawy klik, przeciągnięcie = przeciągnij, dwa palce = przewijanie */
+  wrap.addEventListener('touchstart', (e) => {
+    if (!canCtl()) return; touchMode = true; e.preventDefault();
+    if (e.touches.length === 2) { clearTimeout(lp); if (tStart && tStart.down) send({ e: 'mu', b: 'left', x: tStart.x, y: tStart.y }); tStart = null; twoY = (e.touches[0].clientY + e.touches[1].clientY) / 2; return; }
+    const p = rel(e.touches[0]); tStart = { x: p.x, y: p.y, cx: e.touches[0].clientX, cy: e.touches[0].clientY, t: Date.now(), moved: false, down: false };
+    send({ e: 'mm', x: p.x, y: p.y });
+    lp = setTimeout(() => { if (tStart && !tStart.moved) { send({ e: 'md', b: 'right', x: p.x, y: p.y }); send({ e: 'mu', b: 'right', x: p.x, y: p.y }); tStart.done = true; if (navigator.vibrate) navigator.vibrate(20); } }, 600);
+  }, { passive: false });
+  wrap.addEventListener('touchmove', (e) => {
+    if (!canCtl()) return; e.preventDefault();
+    if (e.touches.length === 2 && twoY != null) { const y = (e.touches[0].clientY + e.touches[1].clientY) / 2; const dy = twoY - y; if (Math.abs(dy) > 8) { send({ e: 'wh', dx: 0, dy: Math.round(dy * 3) }); twoY = y; } return; }
+    if (!tStart || tStart.done) return;
+    const t = e.touches[0];
+    if (!tStart.moved && Math.hypot(t.clientX - tStart.cx, t.clientY - tStart.cy) > 10) { tStart.moved = true; clearTimeout(lp); send({ e: 'md', b: 'left', x: tStart.x, y: tStart.y }); tStart.down = true; }
+    if (tStart.moved) { const p = rel(t); pendingMove = { e: 'mm', x: p.x, y: p.y }; tStart.lx = p.x; tStart.ly = p.y; if (performance.now() - lastMove > 16) flushMove(); }
+  }, { passive: false });
+  wrap.addEventListener('touchend', (e) => {
+    if (!canCtl()) return; e.preventDefault(); clearTimeout(lp);
+    if (e.touches.length === 0) twoY = null;
+    if (!tStart) return;
+    flushMove();
+    if (tStart.down) send({ e: 'mu', b: 'left', x: tStart.lx || tStart.x, y: tStart.ly || tStart.y });
+    else if (!tStart.done) { send({ e: 'md', b: 'left', x: tStart.x, y: tStart.y }); send({ e: 'mu', b: 'left', x: tStart.x, y: tStart.y }); }
+    tStart = null;
+  }, { passive: false });
+  /* klawiatura ekranowa na telefonie: ukryte pole, które zbiera tekst */
+  const vin = $('#vInput');
+  wrap.addEventListener('dblclick', () => { if (touchMode && canCtl()) vin.focus(); });
+  vin.addEventListener('input', () => { const v = vin.value; if (v) send({ e: 'txt', s: v }); vin.value = ''; });
+  vin.addEventListener('keydown', (e) => { if (e.key === 'Backspace' || e.key === 'Enter') { e.preventDefault(); send({ e: 'combo', keys: [e.key === 'Enter' ? 'Enter' : 'Backspace'] }); } });
+
+  const held = new Set();
+  function keyEv(e, down) {
+    if (!C || $('#view').hidden || !$('#modal').hidden || document.activeElement === vin || (document.activeElement && document.activeElement.closest('#drawer'))) return;
+    if (isTv && C.level >= 2 && tvKey(e, down)) return;
+    if (!canCtl()) return;
+    e.preventDefault(); e.stopPropagation();
+    if (down) held.add(e.code); else held.delete(e.code);
+    send({ e: down ? 'kd' : 'ku', code: e.code, key: e.key.length === 1 ? e.key : '' });
+  }
+  window.addEventListener('keydown', (e) => keyEv(e, true), true);
+  window.addEventListener('keyup', (e) => keyEv(e, false), true);
+  window.addEventListener('blur', () => { for (const c of held) send({ e: 'ku', code: c, key: '' }); held.clear(); });
+  /* pilot telewizora: strzałki przesuwają kursor, OK klika */
+  function tvKey(e, down) {
+    const step = e.repeat ? 0.035 : 0.02;
+    const map = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (map[e.key]) { e.preventDefault(); if (down) { cur.x = Math.min(1, Math.max(0, cur.x + map[e.key][0])); cur.y = Math.min(1, Math.max(0, cur.y + map[e.key][1])); send({ e: 'mm', x: cur.x, y: cur.y }); drawCur(); } return true; }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); send({ e: down ? 'md' : 'mu', b: 'left', x: cur.x, y: cur.y }); return true; }
+    if (e.key === 'GoBack' || e.key === 'BrowserBack') { e.preventDefault(); if (down) send({ e: 'nav', a: 'back' }); return true; }
+    return false;
+  }
+  function drawCur() {
+    const r = vid.getBoundingClientRect(), vw = vid.videoWidth || 16, vh = vid.videoHeight || 9, s = Math.min(r.width / vw, r.height / vh);
+    const w = vw * s, h = vh * s, ox = (r.width - w) / 2, oy = (r.height - h) / 2;
+    const el = $('#vcur'); el.style.left = (ox + cur.x * w) + 'px'; el.style.top = (oy + cur.y * h) + 'px';
+  }
+
+  /* ====================== ustawienia ====================== */
+  $('#setBtn').onclick = () => {
+    const ver = desktop && window.paker.version ? window.paker.version() : android && window.PakerAndroid.version ? window.PakerAndroid.version() : '';
+    modal(`<h3>${T('Ustawienia')}</h3>
+      <label class="fl">${T('Nazwa tego urządzenia (widzi ją druga osoba)')}<input id="sName" maxlength="40" value="${esc(cfg.name)}"></label>
+      <label class="fl">${T('Stałe hasło (opcjonalne)')}<input id="sPerm" type="password" autocomplete="new-password" placeholder="${T('puste = tylko hasło jednorazowe')}" value="${esc(cfg.permPw)}"></label>
+      <label class="chk"><input type="checkbox" id="sUn"${cfg.unattended ? ' checked' : ''}> <span>${T('Dostęp bez potwierdzania, gdy ktoś poda stałe hasło')}</span></label>
+      <label class="fl" id="sUnLvRow">${T('Poziom dostępu bez potwierdzania')}<select id="sUnLv">${[1, 2, 3].filter((l) => l <= maxLevel).map((l) => `<option value="${l}"${l === cfg.unattendedLevel ? ' selected' : ''}>${LVL[l]}</option>`).join('')}</select></label>
+      <small class="muted">${T('Przydatne dla własnego komputera lub telewizora. Stałe hasło powinno mieć co najmniej 8 znaków.')}</small>
+      ${desktop && window.paker.platform() === 'win32' ? `<label class="chk"><input type="checkbox" id="sLogin"${window.paker.loginItem() ? ' checked' : ''}> <span>${T('Uruchamiaj razem z Windows (w tle)')}</span></label>` : ''}
+      <details><summary>${T('Zaawansowane: własny serwer')}</summary>
+        <label class="fl">${T('Serwer sygnalizacji (zgodny z PeerJS)')}<input id="sSig" placeholder="${esc(R.DEFAULTS.signal)}" value="${esc(cfg.signal)}"></label>
+        <label class="fl">${T('Serwer TURN (gdy połączenie bezpośrednie się nie udaje)')}<input id="sTurn" placeholder="turn:host:3478" value="${esc(cfg.turnUrl)}"></label>
+        <div class="row"><input id="sTu" placeholder="${T('Użytkownik')}" value="${esc(cfg.turnUser)}"><input id="sTp" type="password" placeholder="${T('Hasło')}" value="${esc(cfg.turnPass)}"></div>
+        <div class="row"><button class="btn sm" id="sNewId" type="button">${T('Nadaj nowe ID')}</button></div>
+      </details>
+      <p class="muted about">${esc(NAME)} ${esc(ver)} · © 2026 jkusa87-art · <a href="https://jkusa87-art.github.io/" target="_blank" rel="noopener">jkusa87-art.github.io</a> · <a href="https://github.com/jkusa87-art/Remote-by-Paker" target="_blank" rel="noopener">GitHub</a></p>
+      <div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" id="sOk">${T('Zapisz')}</button></div>`, (d, close) => {
+      const un = () => { $('#sUnLvRow', d).hidden = !$('#sUn', d).checked; }; $('#sUn', d).onchange = un; un();
+      $('#sNewId', d).onclick = () => { cfg.id = R.newId(); cfg.token = R.hex(crypto.getRandomValues(new Uint8Array(8))); saveCfg(); location.reload(); };
+      $('#sOk', d).onclick = () => {
+        const perm = $('#sPerm', d).value;
+        if (perm && perm.length < 8) { toast(T('Stałe hasło musi mieć co najmniej 8 znaków.')); return; }
+        const restart = $('#sSig', d).value.trim() !== cfg.signal || $('#sTurn', d).value.trim() !== cfg.turnUrl;
+        Object.assign(cfg, { name: $('#sName', d).value.trim(), permPw: perm, unattended: $('#sUn', d).checked && !!perm, unattendedLevel: Number($('#sUnLv', d).value), signal: $('#sSig', d).value.trim(), turnUrl: $('#sTurn', d).value.trim(), turnUser: $('#sTu', d).value, turnPass: $('#sTp', d).value });
+        if ($('#sLogin', d)) window.paker.loginItem($('#sLogin', d).checked);
+        saveCfg(); close(null); toast(T('Zapisano'));
+        if (backend && backend.passwords) backend.passwords();
+        if (restart && backend && cfg.allow && (desktop || android)) { backend.stop(); backend.start(); }
+        else if (backend && backend.h) { backend.h.o.name = cfg.name; }
+      };
+    });
+  };
+  window.addEventListener('beforeunload', () => { if (C) C.close('local'); if (backend && backend.h) backend.stop(); });
+  window.PakerRemoteApp = { connectTo, cfg, get otp() { return otp; }, get backend() { return backend; }, get ctl() { return C; } };
+})();

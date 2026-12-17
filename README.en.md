@@ -1,0 +1,28 @@
+# Remote Help by Paker — connect and help
+
+Remote assistance from the Paker family. Connects computers, phones and Android TVs: one person shares their **ID and password** (or shows a **QR code**), the other connects, and the first one **accepts and picks the access level**. No account, free. [Polski](README.md)
+
+| Version | Folder | What it does |
+|---|---|---|
+| Windows | `desktop/` (Electron) | shares the screen with control and connects to others |
+| Linux (AppImage) | `desktop/` | same; control through `xdotool` (X11) |
+| Android and Android TV | `android/` | shares the screen (touch control through an accessibility service) and connects to others |
+| Browser | `web/` | connects to others; can only show its own screen (no control) |
+
+## Access levels
+- **View only** — sees the screen, can't click.
+- **Control** — mouse, keyboard, clipboard (Android: tap, swipe, type, Back/Home).
+- **Full access** — plus file transfer, installed programs with uninstall, system settings, Task Manager, lock, restart and **blanking the screen** (Windows: the monitor goes black while the helper still sees the desktop; the person at the computer always gets an *Unblank* / *Disconnect* bar and the **Ctrl+Alt+Shift+U** shortcut).
+
+The level can be changed during the session and the connection can be ended at any time.
+
+## Security
+Peer-to-peer WebRTC (DTLS-SRTP). The signalling server (public PeerJS server by default, configurable) only matches IDs. The password is never sent: an HMAC-SHA256 challenge bound to both sides' DTLS fingerprints proves it. Every connection needs consent at the device unless unattended access with a permanent password is turned on there.
+
+## Limits
+Windows: elevated windows and UAC prompts can't be controlled remotely; Ctrl+Alt+Del isn't sent. Android: control needs the accessibility service; Android asks for screen-recording consent for each connection; no screen blanking or clipboard. A strict NAT may need your own TURN server.
+
+## Build
+`cd desktop && npm install && npm start` · `./sync.sh && cd android && gradle assembleDebug` · `node tests/test.js` · release: push tag `vX.Y.Z`.
+
+License: GNU GPL v3. Author: jkusa87-art.

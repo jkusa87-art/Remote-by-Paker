@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Assistance à distance by Paker</string>
+    <string name="no_camera">Pas d’accès à la caméra – vous pouvez charger une photo du code.</string>
+    <string name="no_projection">Le partage d’écran n’a pas été autorisé : connexion refusée.</string>
+    <string name="ch_host">Assistance à distance</string>
+    <string name="ch_request">Demandes de connexion</string>
+    <string name="n_listening">Prêt pour les connexions</string>
+    <string name="n_session">Connecté : %1$s – votre écran est partagé</string>
+    <string name="n_disconnect">Déconnecter</string>
+    <string name="n_request">Demande de connexion – touchez pour répondre</string>
+    <string name="acc_desc">Permet à la personne que vous avez acceptée pour l’assistance de toucher, balayer, écrire et appuyer sur Retour ou Accueil sur cet appareil. Fonctionne seulement pendant une connexion acceptée avec « Contrôle » ou « Accès complet ». Rien n’est collecté ni envoyé ailleurs.</string>
+</resources>

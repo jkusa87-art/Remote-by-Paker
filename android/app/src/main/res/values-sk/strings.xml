@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vzdialená pomoc by Paker</string>
+    <string name="no_camera">Bez povolenia kamery – môžete načítať fotku kódu.</string>
+    <string name="no_projection">Zdieľanie obrazovky nebolo povolené, pripojenie bolo odmietnuté.</string>
+    <string name="ch_host">Vzdialená pomoc</string>
+    <string name="ch_request">Žiadosti o pripojenie</string>
+    <string name="n_listening">Pripravené na pripojenie</string>
+    <string name="n_session">Pripojené: %1$s – vaša obrazovka je zdieľaná</string>
+    <string name="n_disconnect">Odpojiť</string>
+    <string name="n_request">Žiadosť o pripojenie – ťuknutím odpovedzte</string>
+    <string name="acc_desc">Umožní osobe, ktorú prijmete na vzdialenú pomoc, na tomto zariadení ťukať, posúvať, písať a stláčať Späť alebo Plochu. Funguje len počas prijatého pripojenia s úrovňou „Ovládanie“ alebo „Plný prístup“. Nič sa nezbiera ani neposiela inam.</string>
+</resources>

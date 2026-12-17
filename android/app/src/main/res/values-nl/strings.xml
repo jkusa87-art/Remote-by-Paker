@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hulp op afstand by Paker</string>
+    <string name="no_camera">Geen cameratoestemming – u kunt een foto van de code laden.</string>
+    <string name="no_projection">Scherm delen werd niet toegestaan, dus de verbinding is geweigerd.</string>
+    <string name="ch_host">Hulp op afstand</string>
+    <string name="ch_request">Verbindingsverzoeken</string>
+    <string name="n_listening">Klaar voor verbindingen</string>
+    <string name="n_session">Verbonden: %1$s – uw scherm wordt gedeeld</string>
+    <string name="n_disconnect">Verbreken</string>
+    <string name="n_request">Verbindingsverzoek – tik om te antwoorden</string>
+    <string name="acc_desc">Laat de persoon die u voor hulp op afstand accepteerde op dit apparaat tikken, vegen, typen en op Terug of Startscherm drukken. Werkt alleen tijdens een geaccepteerde verbinding met ‘Bediening’ of ‘Volledige toegang’. Er wordt niets verzameld of elders heen gestuurd.</string>
+</resources>

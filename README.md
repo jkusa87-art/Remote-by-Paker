@@ -1,0 +1,53 @@
+# Pomoc Zdalna by Paker / Remote Help by Paker — połącz się i pomóż
+
+Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewizory z Androidem: jedna osoba podaje swoje **ID i hasło** (albo pokazuje **kod QR**), druga się łączy, a pierwsza **akceptuje połączenie i wybiera poziom dostępu**. Bez konta i bez opłat. [English](README.en.md)
+
+| Wersja | Folder | Co umie |
+|---|---|---|
+| Windows | `desktop/` (Electron) | udostępnia ekran ze sterowaniem i łączy się z innymi |
+| Linux (AppImage) | `desktop/` | to samo; sterowanie przez `xdotool` (X11) |
+| Android i Android TV | `android/` | udostępnia ekran (sterowanie dotykiem przez usługę ułatwień dostępu) i łączy się z innymi |
+| Przeglądarka | `web/` | łączy się z innymi; własny ekran może tylko pokazać (bez sterowania) |
+
+## Jak to działa
+1. Osoba, która potrzebuje pomocy, otwiera program i podaje **ID** (9 cyfr) i **hasło jednorazowe** — albo pokazuje **kod QR**.
+2. Osoba pomagająca wpisuje ID i hasło (albo skanuje kod aparatem telefonu lub przyciskiem „Zeskanuj kod QR”) i wybiera, o jaki dostęp prosi.
+3. Na urządzeniu pomocy pojawia się okno z prośbą. Można odrzucić albo zaakceptować i wybrać poziom:
+   - **Tylko podgląd** — widzi ekran, niczego nie kliknie,
+   - **Sterowanie** — mysz, klawiatura, schowek (na Androidzie: dotyk, przesuwanie, pisanie, Wstecz/Ekran główny),
+   - **Pełny dostęp** — do tego przesyłanie plików, lista programów z odinstalowaniem, ustawienia systemu, Menedżer zadań, blokada, ponowne uruchomienie i **zasłonięcie ekranu**.
+4. Poziom można zmienić w trakcie, a połączenie zakończyć w każdej chwili (przycisk w programie, pasek u góry ekranu na Windows, powiadomienie na Androidzie).
+
+**Zasłonięcie ekranu (Windows):** osoba pomagająca może wygasić monitor drugiej osoby, a sama nadal widzi pulpit (np. gdy loguje się do swoich kont albo wpisuje hasło). Osoba przy komputerze widzi komunikat i pasek z przyciskami **Odsłoń ekran** i **Rozłącz**, a skrót **Ctrl+Alt+Shift+U** zawsze odsłania ekran.
+
+**Inne funkcje:** czat, kilka monitorów, pełny ekran, klawisze specjalne (Win, Alt+Tab, Ctrl+Shift+Esc…), wysyłanie tekstu, ostatnie połączenia (3 widoczne, reszta pod „Pokaż więcej”), stałe hasło i dostęp bez potwierdzania (dla własnego komputera lub telewizora), uruchamianie z Windows, pilot telewizora jako mysz (strzałki + OK), sterowanie z telefonu dotykiem (stuknięcie = klik, przytrzymanie = prawy klik, dwa palce = przewijanie).
+
+**Języki (14):** polski, angielski, niemiecki, francuski, hiszpański, włoski, portugalski, niderlandzki, czeski, słowacki, ukraiński, rosyjski, turecki, chiński. Motyw: jak w systemie / jasny / ciemny.
+
+## Bezpieczeństwo
+- Obraz i polecenia idą bezpośrednio między urządzeniami (WebRTC, szyfrowanie DTLS-SRTP). Serwer pośredniczący (domyślnie publiczny serwer PeerJS) tylko kojarzy urządzenia po ID.
+- Hasło nigdy nie jest wysyłane: sprawdza je wyzwanie HMAC-SHA256 powiązane z odciskami certyfikatów obu stron, więc serwer pośredniczący nie może się podszyć.
+- Każde połączenie wymaga zgody osoby przy urządzeniu (chyba że sama włączy dostęp bez potwierdzania ze stałym hasłem). Po złym haśle hasło jednorazowe zmienia się samo, a po wielu próbach połączenia są blokowane na 10 minut.
+- W oknie zgody jest ostrzeżenie: bank, policja ani urząd nie proszą o zdalny dostęp.
+- W ustawieniach można podać własny serwer sygnalizacji (zgodny z PeerJS) i serwer TURN.
+
+## Ograniczenia
+- Windows: nie da się sterować oknami uruchomionymi jako administrator ani oknem zgody UAC (tak działa zabezpieczenie Windows) — takie okno musi potwierdzić osoba przy komputerze. Ctrl+Alt+Del nie jest przesyłane.
+- Android: sterowanie wymaga włączenia usługi ułatwień dostępu „Pomoc Zdalna by Paker”. Android pyta o zgodę na nagrywanie ekranu przy każdym połączeniu (na Androidzie 14+ zawsze). Zasłonięcie ekranu i schowek nie są dostępne. Na telewizorze aplikacje sterowane wyłącznie pilotem mogą nie reagować na dotknięcia.
+- Za bardzo restrykcyjnym NAT-em połączenie bezpośrednie może się nie udać — wtedy pomaga własny serwer TURN (Ustawienia › Zaawansowane).
+
+## Uruchomienie i budowanie
+- Komputer: `cd desktop && npm install && npm start` (na Windows najpierw zbuduj `helper/PakerInput.exe` z `PakerInput.cs`, jak w workflow)
+- Strona: `./sync.sh` i serwuj folder `web/` (https)
+- Android: `./sync.sh && cd android && gradle assembleDebug` (JDK 17 + Android SDK)
+- Testy: `node tests/test.js`
+- Tłumaczenia: `i18n/*.txt` → `python3 tools/gen-i18n.py`; teksty Androida: `tools/android-strings.py`; instalator: `tools/gen-nsi.py`
+- Ikona i animacja: `python3 art/icon.py`
+
+Po zmianie czegokolwiek w `shared/` uruchom `./sync.sh`.
+
+## Wydanie
+Tag `vX.Y.Z` uruchamia workflow `Release`: `Remote-Windows.exe` (instalator NSIS), `Remote-Android.apk`, `Remote-Linux.AppImage`. Strona w przeglądarce: https://jkusa87-art.github.io/Remote-by-Paker/
+
+## Licencja
+GNU GPL v3 — zob. `LICENSE.txt`. Autor: jkusa87-art.
