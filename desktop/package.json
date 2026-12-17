@@ -1,0 +1,36 @@
+{
+  "name": "remote-by-paker",
+  "version": "1.0.0",
+  "description": "Pomoc Zdalna by Paker — połącz się i pomóż na odległość",
+  "main": "main.js",
+  "author": "jkusa87-art",
+  "license": "GPL-3.0",
+  "homepage": "https://github.com/jkusa87-art/Remote-by-Paker",
+  "scripts": {
+    "start": "node sync.js && electron .",
+    "sync": "node sync.js",
+    "dist": "node sync.js && electron-builder --linux AppImage",
+    "dist:win": "node sync.js && electron-builder --win dir"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.jkusa87art.remote",
+    "productName": "Remote Help by Paker",
+    "executableName": "Remote Help by Paker",
+    "files": ["main.js", "preload.js", "vk.js", "bar.html", "bar.js", "bar-preload.js", "cover.html", "cover.js", "app/**/*", "icon.png"],
+    "win": {
+      "target": "dir",
+      "icon": "build/icon.ico",
+      "extraResources": [{ "from": "helper/PakerInput.exe", "to": "PakerInput.exe" }]
+    },
+    "linux": {
+      "target": ["AppImage"],
+      "icon": "icon.png",
+      "category": "Network",
+      "artifactName": "Remote-Linux.${ext}"
+    }
+  }
+}

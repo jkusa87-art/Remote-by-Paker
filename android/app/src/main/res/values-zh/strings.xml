@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">远程协助 by Paker</string>
+    <string name="no_camera">没有相机权限,可以载入二维码图片。</string>
+    <string name="no_projection">未允许共享屏幕,已拒绝连接。</string>
+    <string name="ch_host">远程协助</string>
+    <string name="ch_request">连接请求</string>
+    <string name="n_listening">可接受连接</string>
+    <string name="n_session">已连接:%1$s,正在共享你的屏幕</string>
+    <string name="n_disconnect">断开</string>
+    <string name="n_request">连接请求,点按以回应</string>
+    <string name="acc_desc">允许你接受的远程协助者在本设备上点按、滑动、输入文字并按返回或主屏幕。仅在你以“控制”或“完全访问”接受的连接期间生效。不会收集或发送任何内容。</string>
+</resources>

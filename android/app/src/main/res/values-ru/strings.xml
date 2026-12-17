@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Удалённая помощь by Paker</string>
+    <string name="no_camera">Нет разрешения на камеру – можно загрузить фото кода.</string>
+    <string name="no_projection">Показ экрана не разрешён, поэтому подключение отклонено.</string>
+    <string name="ch_host">Удалённая помощь</string>
+    <string name="ch_request">Запросы на подключение</string>
+    <string name="n_listening">Готово к подключениям</string>
+    <string name="n_session">Подключено: %1$s – ваш экран показывается</string>
+    <string name="n_disconnect">Отключить</string>
+    <string name="n_request">Запрос на подключение – нажмите, чтобы ответить</string>
+    <string name="acc_desc">Позволяет человеку, которого вы приняли для удалённой помощи, касаться, листать, печатать и нажимать Назад или Главный экран на этом устройстве. Работает только во время принятого подключения с уровнем «Управление» или «Полный доступ». Ничего не собирается и никуда не отправляется.</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Uzaktan Yardım by Paker</string>
+    <string name="no_camera">Kamera izni yok – kodun fotoğrafını yükleyebilirsiniz.</string>
+    <string name="no_projection">Ekran paylaşımına izin verilmedi, bağlantı reddedildi.</string>
+    <string name="ch_host">Uzaktan yardım</string>
+    <string name="ch_request">Bağlantı istekleri</string>
+    <string name="n_listening">Bağlantılara hazır</string>
+    <string name="n_session">Bağlı: %1$s – ekranınız paylaşılıyor</string>
+    <string name="n_disconnect">Bağlantıyı kes</string>
+    <string name="n_request">Bağlantı isteği – yanıtlamak için dokunun</string>
+    <string name="acc_desc">Uzaktan yardım için kabul ettiğiniz kişinin bu cihazda dokunmasına, kaydırmasına, yazmasına ve Geri ya da Ana ekrana basmasına izin verir. Yalnızca “Kontrol” veya “Tam erişim” ile kabul ettiğiniz bağlantı sırasında çalışır. Hiçbir şey toplanmaz veya başka yere gönderilmez.</string>
+</resources>

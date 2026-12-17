@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Assistenza remota by Paker</string>
+    <string name="no_camera">Nessun permesso per la fotocamera: puoi caricare una foto del codice.</string>
+    <string name="no_projection">La condivisione dello schermo non è stata consentita: connessione rifiutata.</string>
+    <string name="ch_host">Assistenza remota</string>
+    <string name="ch_request">Richieste di connessione</string>
+    <string name="n_listening">Pronto per le connessioni</string>
+    <string name="n_session">Connesso: %1$s – il tuo schermo è condiviso</string>
+    <string name="n_disconnect">Disconnetti</string>
+    <string name="n_request">Richiesta di connessione: tocca per rispondere</string>
+    <string name="acc_desc">Consente alla persona che hai accettato per l’assistenza di toccare, scorrere, scrivere e premere Indietro o Home su questo dispositivo. Funziona solo durante una connessione accettata con “Controllo” o “Accesso completo”. Nulla viene raccolto o inviato altrove.</string>
+</resources>
