@@ -49,10 +49,52 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
     private val factory: PeerConnectionFactory by lazy {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx.applicationContext).createInitializationOptions())
         PeerConnectionFactory.builder()
+            .setAudioDeviceModule(org.webrtc.audio.JavaAudioDeviceModule.builder(ctx.applicationContext).setUseHardwareAcousticEchoCanceler(true).setUseHardwareNoiseSuppressor(true).createAudioDeviceModule())
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext, true, true))
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext))
             .createPeerConnectionFactory()
     }
+
+    /* ---------- rozmowa głosowa: jeden mikrofon dla sesji ---------- */
+    private var audioSrc: AudioSource? = null
+    private var audioTrack: AudioTrack? = null
+    private fun mic(): AudioTrack {
+        audioTrack?.let { return it }
+        val src = factory.createAudioSource(MediaConstraints()); audioSrc = src
+        return factory.createAudioTrack("mic", src).also { audioTrack = it }
+    }
+    @Suppress("DEPRECATION")
+    private fun audioMode(on: Boolean) {
+        val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        try {
+            am.mode = if (on) android.media.AudioManager.MODE_IN_COMMUNICATION else android.media.AudioManager.MODE_NORMAL
+            am.isSpeakerphoneOn = on
+        } catch (_: Exception) {}
+        HostService.callActive(ctx, on)
+    }
+    fun callStart(sid: String) = exec.execute { sessions[sid]?.requestCall() }
+    fun callAnswer(sid: String, ok: Boolean) = exec.execute { sessions[sid]?.answerCall(ok) }
+    fun callEnd(sid: String) = exec.execute { sessions[sid]?.endCall(false) }
+
+    /* ---------- ochrona przed oszustwami ---------- */
+    private var guardOn = false
+    private var guardWhat = ""
+    private var guardAllowed = ""
+    fun guardSites(): List<String> { val a = conf.optJSONArray("guardSites") ?: return emptyList(); return (0 until a.length()).map { a.optString(it) } }
+    fun guardApps(): List<String> { val a = conf.optJSONArray("guardApps") ?: return emptyList(); return (0 until a.length()).map { a.optString(it) } }
+    fun guard(hit: String) = exec.execute {
+        if (hit.isEmpty()) guardAllowed = ""
+        val on = hit.isNotEmpty() && guardAllowed != hit
+        if (on == guardOn) return@execute
+        guardOn = on; guardWhat = hit
+        val act = sessions.values.filter { it.level > 0 }
+        if (act.isEmpty()) return@execute
+        for (s in act) s.setGuard(on)
+        events(JSONObject().put("e", "guard").put("on", on).put("what", hit))
+    }
+    fun allowGuard() = exec.execute { guardAllowed = guardWhat; guardOn = false; for (s in sessions.values) if (s.level > 0) s.setGuard(false) }
+    @Volatile var activeSessions = 0
+    fun hasSessions() = activeSessions > 0
 
     /* ---------- obraz ekranu (jeden wspólny dla wszystkich sesji) ---------- */
     private var projectionData: Intent? = null
@@ -169,6 +211,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
 
     private fun emitSessions() {
         val a = JSONArray()
+        activeSessions = sessions.values.count { it.level > 0 }
         for (s in sessions.values) if (s.level > 0) a.put(JSONObject().put("sid", s.src).put("name", s.peerName).put("os", s.peerOs).put("level", s.level))
         events(JSONObject().put("e", "sessions").put("list", a))
         HostService.sessionsChanged(ctx, sessions.values.filter { it.level > 0 }.map { it.peerName })
@@ -177,7 +220,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
     private fun caps(l: Int): JSONObject {
         val acc = InputService.instance != null
         return JSONObject().put("control", l >= 2 && acc).put("clipboard", false).put("files", l >= 3).put("privacy", false)
-            .put("programs", l >= 3).put("actions", if (l >= 3) JSONArray(listOf("settings", "lock")) else JSONArray()).put("kind", "android")
+            .put("programs", l >= 3).put("call", JSONObject().put("video", false)).put("guard", acc).put("actions", if (l >= 3) JSONArray(listOf("settings", "lock")) else JSONArray()).put("kind", "android")
     }
 
     private fun locked(): Boolean { val now = System.currentTimeMillis(); fails.removeAll { now - it > 600_000 }; return fails.size >= 8 }
@@ -189,6 +232,9 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
         var peerOs = ""
         var want = 1
         var deciding = false
+        var guarded = false
+        var call: String? = null
+        private var callTx: RtpTransceiver? = null
         private var permanent = false
         private val nonce = hex(ByteArray(16).also { rnd.nextBytes(it) })
         private var pc: PeerConnection? = null
@@ -297,10 +343,14 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
                 "ice" -> m.optJSONObject("c")?.let { addIce(it) }
                 "chat" -> events(JSONObject().put("e", "chat").put("sid", src).put("s", m.optString("s").take(4000)))
                 "file-start", "file-chunk", "file-end" -> onFile(m)
-                "in" -> if (level >= 2) InputService.handle(m, capW, capH) else Unit
-                "programs" -> if (level >= 3) send(JSONObject().put("t", "programs").put("list", Apps.list(ctx)))
-                "uninstall" -> if (level >= 3) send(JSONObject().put("t", "info").put("k", if (Apps.uninstall(ctx, m.optString("id"))) "uninstall-started" else "uninstall-failed"))
-                "action" -> if (level >= 3) send(JSONObject().put("t", "info").put("k", if (Apps.action(ctx, m.optString("a"))) "action-ok" else "action-failed"))
+                "in" -> if (level >= 2 && !guarded) InputService.handle(m, capW, capH) else Unit
+                "call-req" -> { if (call != null) { send(JSONObject().put("t", "call-no").put("busy", true)); return }; call = "in"; events(JSONObject().put("e", "call").put("sid", src).put("state", "in").put("name", peerName)) }
+                "call-ok" -> if (call != null) startCall()
+                "call-no" -> { call = null; events(JSONObject().put("e", "call").put("sid", src).put("state", JSONObject.NULL)); events(JSONObject().put("e", "call-declined").put("sid", src)) }
+                "call-end" -> endCall(true)
+                "programs" -> if (level >= 3 && !guarded) send(JSONObject().put("t", "programs").put("list", Apps.list(ctx)))
+                "uninstall" -> if (level >= 3 && !guarded) send(JSONObject().put("t", "info").put("k", if (Apps.uninstall(ctx, m.optString("id"))) "uninstall-started" else "uninstall-failed"))
+                "action" -> if (level >= 3 && !guarded) send(JSONObject().put("t", "info").put("k", if (Apps.action(ctx, m.optString("a"))) "action-ok" else "action-failed"))
                 "display" -> send(JSONObject().put("t", "display").put("i", 0))
                 "privacy" -> send(JSONObject().put("t", "privacy").put("on", false))
             }
@@ -314,6 +364,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
             level = l
             send(JSONObject().put("t", "accepted").put("level", l).put("caps", caps(l)).put("displays", JSONArray().put(JSONObject().put("i", 0).put("name", Build.MODEL).put("w", capW).put("h", capH))))
             if (l >= 2 && InputService.instance == null) send(JSONObject().put("t", "info").put("k", "noaccess"))
+            if (guardOn) { setGuard(true); events(JSONObject().put("e", "guard").put("on", true).put("what", guardWhat)) }
             emitSessions()
             if (track != null) attachVideo()
         }
@@ -323,6 +374,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
             val p = pc ?: return
             if (sender != null) return
             sender = p.addTrack(t, listOf("screen"))
+            if (guarded) try { sender?.setTrack(null, false) } catch (_: Exception) {}
             try {
                 val par = sender!!.parameters
                 par.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
@@ -337,6 +389,52 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
                     }, d)
                 }
             }, MediaConstraints())
+        }
+
+        fun setGuard(on: Boolean) {
+            guarded = on
+            try { sender?.setTrack(if (on) null else track, false) } catch (_: Exception) {}
+            send(JSONObject().put("t", "guard").put("on", on).put("what", guardWhat))
+        }
+
+        fun requestCall() { if (call != null) return; call = "out"; send(JSONObject().put("t", "call-req").put("video", false)); events(JSONObject().put("e", "call").put("sid", src).put("state", "out").put("name", peerName)) }
+        fun answerCall(ok: Boolean) {
+            if (call != "in") return
+            if (!ok) { call = null; send(JSONObject().put("t", "call-no")); events(JSONObject().put("e", "call").put("sid", src).put("state", JSONObject.NULL)); return }
+            startCall()
+        }
+        fun startCall() {
+            val p = pc ?: return
+            call = "on"; audioMode(true)
+            events(JSONObject().put("e", "call").put("sid", src).put("state", "on").put("name", peerName))
+            val tx = callTx
+            if (tx == null) {
+                val t = p.addTransceiver(mic(), RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV, listOf("call")))
+                callTx = t
+                p.createOffer(object : SdpObserver by sdpNoop {
+                    override fun onCreateSuccess(d: SessionDescription?) {
+                        d ?: return
+                        p.setLocalDescription(object : SdpObserver by sdpNoop {
+                            override fun onSetSuccess() { exec.execute {
+                                send(JSONObject().put("t", "call-mids").put("mids", JSONArray().put(t.mid)))
+                                send(JSONObject().put("t", "sdp").put("offer", p.localDescription.description))
+                                send(JSONObject().put("t", "call-start").put("video", false))
+                            } }
+                        }, d)
+                    }
+                }, MediaConstraints())
+            } else {
+                try { tx.sender.setTrack(mic(), false) } catch (_: Exception) {}
+                send(JSONObject().put("t", "call-start").put("video", false))
+            }
+        }
+        fun endCall(silent: Boolean) {
+            if (call == null) return
+            call = null
+            if (!silent) send(JSONObject().put("t", "call-end"))
+            try { callTx?.sender?.setTrack(null, false) } catch (_: Exception) {}
+            if (sessions.values.none { it.call == "on" && it !== this }) audioMode(false)
+            events(JSONObject().put("e", "call").put("sid", src).put("state", JSONObject.NULL))
         }
 
         private inner class IncomingFile(val name: String, val size: Long) { val out = java.io.ByteArrayOutputStream() }
@@ -366,6 +464,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
             if (closed) return
             closed = true
             if (deciding) events(JSONObject().put("e", "gone").put("sid", src))
+            if (call != null) endCall(true)
             deciding = false
             authTimer?.cancel(false)
             try { send(JSONObject().put("t", "bye")) } catch (_: Exception) {}

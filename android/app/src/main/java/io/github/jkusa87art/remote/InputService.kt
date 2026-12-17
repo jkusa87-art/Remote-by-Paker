@@ -33,7 +33,49 @@ class InputService : AccessibilityService() {
     override fun onServiceConnected() { instance = this }
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
     override fun onUnbind(intent: android.content.Intent?): Boolean { if (instance === this) instance = null; return super.onUnbind(intent) }
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    /* ---------- ochrona przed oszustwami: aplikacje i strony finansowe na wierzchu ---------- */
+    private var lastCheck = 0L
+    private var sitesSrc: List<String>? = null
+    private var sitesRe: List<Pair<String, Regex?>> = emptyList()
+    private val urlIds = listOf("com.android.chrome:id/url_bar", "com.chrome.beta:id/url_bar", "com.microsoft.emmx:id/url_bar", "com.brave.browser:id/url_bar",
+        "com.opera.browser:id/url_field", "org.mozilla.firefox:id/mozac_browser_toolbar_url_view", "org.mozilla.firefox:id/url_bar_title",
+        "com.sec.android.app.sbrowser:id/location_bar_edit_text", "com.vivaldi.browser:id/url_bar", "com.duckduckgo.mobile.android:id/omnibarTextInput")
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        event ?: return
+        val core = Hub.core ?: return
+        if (!core.hasSessions()) return
+        val now = SystemClock.uptimeMillis()
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && now - lastCheck < 1000) return
+        lastCheck = now
+        try { check(core) } catch (_: Exception) {}
+    }
+
+    private fun fold(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").replace('ł', 'l')
+
+    private fun match(text: String, sites: List<String>): String {
+        if (sites !== sitesSrc) {
+            sitesSrc = sites
+            sitesRe = sites.map { w -> w to (if (w.length <= 4) Regex("(^|[^\\p{L}\\p{N}])" + Regex.escape(w) + "($|[^\\p{L}\\p{N}])") else null) }
+        }
+        val t = fold(text)
+        for ((w, re) in sitesRe) if (if (re != null) re.containsMatchIn(t) else t.contains(w)) return w
+        return ""
+    }
+
+    private fun check(core: HostCore) {
+        val root = rootInActiveWindow
+        val pkg = root?.packageName?.toString() ?: ""
+        if (pkg == packageName || pkg == "com.android.systemui") return
+        var hit = core.guardApps().firstOrNull { it.isNotEmpty() && pkg.startsWith(it) } ?: ""
+        if (hit.isEmpty() && root != null) {
+            val sb = StringBuilder()
+            for (id in urlIds) root.findAccessibilityNodeInfosByViewId(id)?.forEach { n -> n.text?.let { sb.append(it).append(' ') } }
+            try { for (w in windows) w.title?.let { sb.append(it).append(' ') } } catch (_: Exception) {}
+            hit = match(sb.toString(), core.guardSites())
+        }
+        core.guard(hit)
+    }
     override fun onInterrupt() {}
 
     private fun size(): Pair<Int, Int> {

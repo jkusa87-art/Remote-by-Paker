@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const R = window.PakerRTC;
+  const G = window.PakerGuard;
   const desktop = !!window.paker, android = !!window.PakerAndroid;
   const isTv = android && !!(window.PakerAndroid.isTv && window.PakerAndroid.isTv());
   const $ = (s, r) => (r || document).querySelector(s);
@@ -70,6 +71,11 @@
     apps: ic('<rect x="5" y="5" width="14" height="14" rx="2"/>'),
     qr: ic('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>'),
     scan: ic('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>'),
+    phone: ic('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>'),
+    video: ic('<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/>'),
+    mic: ic('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>'),
+    micoff: ic('<path d="M1 1l22 22M9 9v2a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.6M17 16.9A7 7 0 0 1 5 11M19 11a7 7 0 0 1-.1 1.2M12 18v4"/>'),
+    shield: ic('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
     plug: ic('<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"/>'),
   };
 
@@ -126,6 +132,8 @@
       <button class="ibtn" id="vClip" title="${T('Schowek')}">${IC.clip}</button>
       <button class="ibtn" id="vFile" title="${T('Wyślij plik')}">${IC.file}</button>
       <button class="ibtn" id="vChat" title="${T('Czat')}">${IC.chat}<i class="badge" id="vBadge" hidden></i></button>
+      <button class="ibtn" id="vCallA" title="${T('Rozmowa głosowa')}">${IC.phone}</button>
+      <button class="ibtn" id="vCallV" title="${T('Rozmowa wideo')}">${IC.video}</button>
       <button class="ibtn" id="vPriv" title="${T('Zasłoń ekran')}">${IC.eyeoff}</button>
       <button class="ibtn" id="vTools" title="${T('Narzędzia zaawansowane')}">${IC.tools}</button>
       <button class="ibtn" id="vFit" title="${T('Dopasuj / rzeczywisty rozmiar')}">${IC.fit}</button>
@@ -135,9 +143,17 @@
       <video id="vid" autoplay playsinline muted></video>
       <div class="vcur" id="vcur" hidden></div>
       <div class="vmsg" id="vmsg"></div>
+      <div class="vguard" id="vguard" hidden>${IC.shield}<b>${T('Obraz i sterowanie są wstrzymane')}</b><span>${T('Druga osoba ma otwartą stronę lub aplikację finansową (bank, płatności, BLIK). Dla bezpieczeństwa nie widzisz jej ekranu, dopóki jej nie zamknie.')}</span></div>
       <input id="vInput" class="vinput" autocomplete="off" autocapitalize="off" spellcheck="false" aria-hidden="true">
     </div>
     <aside class="drawer" id="drawer" hidden></aside>
+  </div>
+  <div class="callbox" id="callbox" hidden>
+    <div class="cvid"><video id="cRemote" autoplay playsinline></video><div class="cname" id="cName"></div><video id="cLocal" autoplay playsinline muted></video></div>
+    <div class="crow"><span id="cState" class="muted"></span><span class="sp"></span>
+      <button class="ibtn" id="cMic" title="${T('Wycisz mikrofon')}">${IC.mic}</button>
+      <button class="ibtn" id="cCam" title="${T('Kamera')}">${IC.video}</button>
+      <button class="btn sm danger" id="cEnd">${IC.phone} ${T('Rozłącz rozmowę')}</button></div>
   </div>
   <div class="modal" id="modal" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
   <div class="toast" id="toast" hidden></div>`;
@@ -186,6 +202,84 @@
       inp.onchange = async () => { const f = inp.files[0]; if (!f) return res(null); res({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }); };
       inp.click();
     });
+  }
+
+  /* ====================== rozmowy głosowe i wideo ====================== */
+  let callPeer = null, incomingOpen = null;
+  async function getCallMedia(video) {
+    const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    try { return await navigator.mediaDevices.getUserMedia({ audio, video: video ? { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } : false }); }
+    catch (e) {
+      if (video) { try { const st = await navigator.mediaDevices.getUserMedia({ audio }); toast(T('Brak kamery – rozmowa tylko głosowa.')); return st; } catch (e2) { /* niżej */ } }
+      toast(T('Brak dostępu do mikrofonu.')); return null;
+    }
+  }
+  function wireCall(peer, nameFn) {
+    peer.on('call', (c) => renderCall(peer, nameFn(), c));
+    peer.on('call-stream', (st) => { const v = $('#cRemote'); if (v.srcObject !== st) v.srcObject = st; v.play().catch(() => {}); if (peer.call) renderCall(peer, nameFn(), peer.call); });
+    peer.on('call-declined', (m) => toast(m && m.busy ? T('Druga osoba prowadzi już inną rozmowę.') : T('Druga osoba nie odebrała rozmowy.')));
+    peer.on('closed', () => { if (callPeer === peer) hideCall(); });
+  }
+  async function startCall(peer, name, video) {
+    if (callPeer && callPeer !== peer && callPeer.call) { toast(T('Najpierw zakończ obecną rozmowę.')); return; }
+    if (peer.call) return;
+    let st = null;
+    if (!peer.native) { st = await getCallMedia(video); if (!st) return; }
+    callPeer = peer; peer.requestCall(video, st); renderCall(peer, name, peer.call);
+  }
+  function renderCall(peer, name, c) {
+    if (!c) { if (incomingOpen === peer && modal.close) modal.close(null); if (callPeer === peer) hideCall(); return; }
+    if (c.state === 'in') { incomingCall(peer, name, c); return; }
+    callPeer = peer;
+    const box = $('#callbox'); box.hidden = false;
+    $('#cName').textContent = name || '';
+    $('#cState').textContent = c.state === 'on' ? (c.video ? T('Rozmowa wideo') : T('Rozmowa głosowa')) : c.state === 'wait' ? T('Łączenie…') : T('Dzwonię…');
+    const lv = $('#cLocal'); if (lv.srcObject !== (peer.localCall || null)) lv.srcObject = peer.localCall || null;
+    const rv = $('#cRemote'); if (peer.remoteCall && rv.srcObject !== peer.remoteCall) { rv.srcObject = peer.remoteCall; rv.play().catch(() => {}); }
+    const hasVid = !!(peer.localCall && peer.localCall.getVideoTracks().length);
+    lv.hidden = !hasVid; $('#cCam').hidden = !hasVid; $('#cMic').hidden = !!peer.native;
+    box.classList.toggle('vid', !!c.video);
+  }
+  function hideCall() { $('#callbox').hidden = true; $('#cRemote').srcObject = null; $('#cLocal').srcObject = null; $('#cMic').innerHTML = IC.mic; $('#cMic').classList.remove('on'); callPeer = null; }
+  function incomingCall(peer, name, c) {
+    if (desktop && window.paker.attention) window.paker.attention();
+    if (android && window.PakerAndroid.attention) window.PakerAndroid.attention();
+    incomingOpen = peer;
+    modal(`<h3>${c.video ? T('Przychodząca rozmowa wideo') : T('Przychodząca rozmowa głosowa')}</h3><p><b>${esc(name || T('(bez nazwy)'))}</b></p>
+      <div class="row end"><button class="btn danger" data-close="0">${IC.phone} ${T('Odrzuć')}</button><button class="btn pri" data-close="1">${c.video ? IC.video : IC.phone} ${T('Odbierz')}</button></div>`).then(async (v) => {
+      incomingOpen = null;
+      if (!peer.call || peer.call.state !== 'in') return;
+      if (v !== '1') { peer.declineCall(); return; }
+      if (callPeer && callPeer !== peer && callPeer.call) { peer.declineCall(); toast(T('Najpierw zakończ obecną rozmowę.')); return; }
+      let st = null;
+      if (!peer.native) { st = await getCallMedia(c.video); if (!st) { peer.declineCall(); return; } }
+      callPeer = peer; await peer.acceptCall(st); renderCall(peer, name, peer.call);
+    });
+  }
+  $('#cEnd').onclick = () => { const p = callPeer; hideCall(); if (p) p.endCall(); };
+  $('#cMic').onclick = () => { const t = callPeer && callPeer.localCall && callPeer.localCall.getAudioTracks()[0]; if (!t) return; t.enabled = !t.enabled; $('#cMic').innerHTML = t.enabled ? IC.mic : IC.micoff; $('#cMic').classList.toggle('on', !t.enabled); };
+  $('#cCam').onclick = () => { const t = callPeer && callPeer.localCall && callPeer.localCall.getVideoTracks()[0]; if (!t) return; t.enabled = !t.enabled; $('#cCam').classList.toggle('on', !t.enabled); };
+
+  /* ====================== ochrona przed oszustwami ====================== */
+  let guardOpen = false;
+  function guardWarn(what, allow, end) {
+    if (desktop && window.paker.attention) window.paker.attention();
+    if (android && window.PakerAndroid.attention) window.PakerAndroid.attention();
+    guardOpen = true;
+    modal(`<h3>${IC.shield} ${T('Strona finansowa – ochrona włączona')}</h3>
+      <p>${T('Na tym urządzeniu otwarto stronę lub aplikację finansową ({w}). Osoba pomagająca nie widzi teraz Twojego ekranu i nie może nim sterować.', { w: '<b>' + esc(what) + '</b>' })}</p>
+      <div class="warn">${T('Oszuści podszywają się pod bank, policję, kuriera lub „pomoc techniczną” i proszą o kod BLIK, przelew, hasło albo kod z SMS. Nikt uczciwy o to nie prosi. Jeśli ktoś Cię do tego namawia – rozłącz się.')}</div>
+      <div class="row end"><button class="btn" id="gAllow" disabled></button><button class="btn danger" data-close="end" data-noesc>${T('Rozłącz')}</button><button class="btn pri" data-close="ok">${T('Rozumiem')}</button></div>`, (d, close) => {
+      let n = 10; const b = $('#gAllow', d);
+      const tick = () => { if (!b.isConnected) return clearInterval(t); b.textContent = n > 0 ? T('Pokaż pomocnikowi ekran ({s} s)', { s: n }) : T('Pokaż pomocnikowi ekran'); b.disabled = n > 0; n--; };
+      const t = setInterval(tick, 1000); tick();
+      b.onclick = () => close('allow');
+    }).then((v) => { guardOpen = false; if (v === 'end') end(); else if (v === 'allow') allow(); });
+  }
+  function riskCheck(sid, text) {
+    const w = G.words(text); if (!w.length) return;
+    const msgs = chats[sid] = chats[sid] || [];
+    msgs.push({ warn: true, s: T('Uwaga: w wiadomości są słowa „{w}”. Nie podawaj nikomu kodów BLIK, haseł ani kodów z SMS i nie rób przelewów na czyjąś prośbę.', { w: w.slice(0, 4).join(', ') }) });
   }
 
   /* ====================== to urządzenie (host) ====================== */
@@ -238,7 +332,7 @@
         getPasswords: passwords, decide,
         caps: (l) => ({
           control: l >= 2 && maxLevel >= 2, clipboard: l >= 2 && !!desktop, files: l >= 3, privacy: l >= 3 && !!(desktop && P.privacy && P.platform() === 'win32'),
-          programs: l >= 3 && !!(desktop && P.platform() === 'win32'), actions: l >= 3 && desktop ? (P.platform() === 'win32' ? ['settings', 'control', 'taskmgr', 'lock', 'restart'] : ['lock']) : [], kind: desktop ? 'desktop' : 'web',
+          programs: l >= 3 && !!(desktop && P.platform() === 'win32'), call: { video: true }, guard: !!desktop, actions: l >= 3 && desktop ? (P.platform() === 'win32' ? ['settings', 'control', 'taskmgr', 'lock', 'restart'] : ['lock']) : [], kind: desktop ? 'desktop' : 'web',
         }),
         displays: async () => (desktop ? (await P.sources()).map((s, i) => ({ i, name: s.name, w: s.w, h: s.h })) : [{ i: 0, name: T('Ekran') }]),
         media: async (i) => {
@@ -263,20 +357,37 @@
           s.on('chat', (txt) => this.emit('chat', s.src, txt));
           s.on('file', (f) => saveIncoming(f));
           s.on('closed', () => { if (s.privacy) this.privacy(false); this.emit('change'); });
+          wireCall(s, () => s.peerName);
         }
+        for (const s of h.sessions.values()) if (this.guardOn && s.level) s.setGuard(true, this.guardWhat);
         this.emit('change');
       });
       h.start();
       if (desktop && P.clipRead) this.clipT = setInterval(() => {
         const t = P.clipRead(); if (!t || t === this.clipLast) return; this.clipLast = t;
-        for (const s of h.active()) if (s.level >= 2) s.send({ t: 'clip', s: t.slice(0, 100000) });
+        for (const s of h.active()) if (s.level >= 2 && !s.guarded) s.send({ t: 'clip', s: t.slice(0, 100000) });
       }, 1200);
-      if (desktop && P.onBar) P.onBar((a) => { if (a === 'disconnect') this.disconnectAll(); if (a === 'unblank') this.privacy(false); });
+      if (desktop && P.onBar && !this._barWired) { this._barWired = true; P.onBar((a) => { if (a === 'disconnect') this.disconnectAll(); if (a === 'unblank') this.privacy(false); }); }
+      if (desktop && P.onForeground && !this._fgWired) { this._fgWired = true; P.onForeground((title) => this.checkGuard(title)); }
+    }
+    checkGuard(title) {
+      const hit = G.site(title);
+      if (!hit) this.guardAllowed = '';
+      const on = !!hit && this.guardAllowed !== hit;
+      if (on === !!this.guardOn) return;
+      this.guardOn = on; this.guardWhat = hit;
+      if (!this.h || !this.h.active().length) return;
+      for (const s of this.h.active()) s.setGuard(on, hit);
+      if (on) {
+        this.privacy(false);
+        if (!guardOpen) guardWarn(hit, () => { this.guardAllowed = hit; this.guardOn = false; if (this.h) for (const s of this.h.active()) s.setGuard(false); }, () => this.disconnectAll());
+      } else if (guardOpen && modal.close) modal.close('ok');
     }
     stop() { if (this.h) this.h.stop(); this.h = null; clearInterval(this.clipT); this.privacy(false); this.emit('net', 'stop'); this.emit('change'); }
     passwords() { /* hasła czytane przy każdej próbie */ }
     sessions() { return this.h ? this.h.active().map((s) => ({ sid: s.src, name: s.peerName, os: s.peerOs, level: s.level })) : []; }
     get(sid) { return this.h && this.h.sessions.get(sid); }
+    peer(sid) { return this.get(sid); }
     setLevel(sid, l) { const s = this.get(sid); if (s) { if (l < 3 && s.privacy) this.privacy(false); s.setLevel(l); } }
     disconnect(sid) { const s = this.get(sid); if (s) s.close('local'); }
     disconnectAll() { if (this.h) for (const s of this.h.active()) s.close('local'); }
@@ -290,10 +401,11 @@
     }
     async handle(m, s) {
       const P = window.paker, L = s.level;
+      if (s.guarded && m.t !== 'programs') return;
       if (m.t === 'in') { if (L >= 2 && maxLevel >= 2 && desktop) P.input(m); return; }
       if (m.t === 'clip') { if (L >= 2 && desktop) { this.clipLast = String(m.s || ''); P.clipWrite(this.clipLast); } return; }
       if (L < 3 || !desktop) return;
-      if (m.t === 'privacy') { this.privacy(!!m.on); return; }
+      if (m.t === 'privacy') { if (m.on && this.guardOn) { s.send({ t: 'privacy', on: false }); return; } this.privacy(!!m.on); return; }
       if (m.t === 'programs') { s.send({ t: 'programs', list: await P.programs() }); return; }
       if (m.t === 'uninstall') { const r = await P.uninstall(String(m.id)); s.send({ t: 'info', k: r ? 'uninstall-started' : 'uninstall-failed' }); return; }
       if (m.t === 'action') { const r = await P.action(String(m.a)); s.send({ t: 'info', k: r ? 'action-ok' : 'action-failed', a: m.a }); }
@@ -304,7 +416,7 @@
     constructor() { this.listeners = {}; this.list = []; this.pending = {}; }
     on(e, f) { (this.listeners[e] = this.listeners[e] || []).push(f); }
     emit(e, ...a) { (this.listeners[e] || []).forEach((f) => f(...a)); }
-    conf() { return JSON.stringify({ signal: signalUrl(), key: R.DEFAULTS.key, ice: iceServers(), id: R.PREFIX + cfg.id, token: cfg.token, name: cfg.name, os: myOs, passwords: passwords(), unattended: cfg.unattended, unattendedLevel: cfg.unattendedLevel }); }
+    conf() { return JSON.stringify({ guardSites: G.SITES.map(G.fold), guardApps: G.APPS, signal: signalUrl(), key: R.DEFAULTS.key, ice: iceServers(), id: R.PREFIX + cfg.id, token: cfg.token, name: cfg.name, os: myOs, passwords: passwords(), unattended: cfg.unattended, unattendedLevel: cfg.unattendedLevel }); }
     start() {
       window.PakerHostEvent = (json) => {
         let ev; try { ev = JSON.parse(json); } catch (e) { return; }
@@ -319,6 +431,9 @@
         else if (ev.e === 'chat') this.emit('chat', ev.sid, ev.s);
         else if (ev.e === 'file') toast(T('Zapisano: {p}', { p: ev.path }), 5000);
         else if (ev.e === 'perm') renderAndPerm();
+        else if (ev.e === 'call') { const p = this.peer(ev.sid); p.call = ev.state ? { state: ev.state, video: false } : null; renderCall(p, ev.name || nameOf(ev.sid), p.call); }
+        else if (ev.e === 'call-declined') toast(T('Druga osoba nie odebrała rozmowy.'));
+        else if (ev.e === 'guard') { if (ev.on && !guardOpen) guardWarn(ev.what, () => window.PakerAndroid.hostGuardAllow(), () => this.disconnectAll()); else if (!ev.on && guardOpen && modal.close) modal.close('ok'); }
       };
       window.PakerAndroid.hostStart(this.conf());
     }
@@ -330,9 +445,21 @@
     disconnectAll() { this.list.forEach((s) => this.disconnect(s.sid)); }
     chat(sid, txt) { window.PakerAndroid.hostChat(sid, txt); }
     sendFile(sid, f) { window.PakerAndroid.hostSendFile(sid, f.name, R.b64(f.bytes)); return Promise.resolve(true); }
+    peer(sid) {
+      this.peers = this.peers || {};
+      if (!this.peers[sid]) this.peers[sid] = {
+        native: true, call: null, localCall: null,
+        requestCall() { this.call = { state: 'out', video: false }; window.PakerAndroid.hostCall(sid, false); },
+        acceptCall() { this.call = { state: 'on', video: false }; window.PakerAndroid.hostCallAnswer(sid, true); },
+        declineCall() { this.call = null; window.PakerAndroid.hostCallAnswer(sid, false); },
+        endCall() { this.call = null; window.PakerAndroid.hostCallEnd(sid); },
+      };
+      return this.peers[sid];
+    }
   }
 
   const chats = {}; /* sid -> [{me, s}] */
+  const nameOf = (sid) => { const x = (backend ? backend.sessions() : []).find((q) => q.sid === sid); return x ? x.name : ''; };
   function renderSessions() {
     const box = $('#sessions'); const list = backend ? backend.sessions() : [];
     if (desktop && window.paker.sessionBar) {
@@ -343,12 +470,14 @@
     box.innerHTML = `<h3>${T('Aktywne połączenia')}</h3>` + list.map((s) => `<div class="sess" data-sid="${esc(s.sid)}">
       <div class="srow"><b>${esc(s.name || T('(bez nazwy)'))}</b><span class="muted">${esc(OS_NAME[s.os] || s.os || '')}</span><span class="sp"></span>
       <select class="slv" aria-label="${T('Poziom dostępu')}">${[1, 2, 3].filter((l) => l <= maxLevel).map((l) => `<option value="${l}"${l === s.level ? ' selected' : ''}>${LVL[l]}</option>`).join('')}</select></div>
-      <div class="srow"><button class="btn sm" data-a="chat">${IC.chat} ${T('Czat')}</button><button class="btn sm" data-a="file">${IC.file} ${T('Wyślij plik')}</button><span class="sp"></span><button class="btn sm danger" data-a="end">${T('Rozłącz')}</button></div></div>`).join('');
+      <div class="srow"><button class="btn sm" data-a="chat">${IC.chat} ${T('Czat')}</button><button class="btn sm" data-a="file">${IC.file} ${T('Wyślij plik')}</button><button class="btn sm" data-a="call" title="${T('Rozmowa głosowa')}">${IC.phone}</button>${android ? '' : `<button class="btn sm" data-a="vcall" title="${T('Rozmowa wideo')}">${IC.video}</button>`}<span class="sp"></span><button class="btn sm danger" data-a="end">${T('Rozłącz')}</button></div></div>`).join('');
     $$('.sess', box).forEach((el) => {
       const sid = el.dataset.sid;
       $('.slv', el).onchange = (e) => backend.setLevel(sid, Number(e.target.value));
       $('[data-a=end]', el).onclick = () => backend.disconnect(sid);
       $('[data-a=chat]', el).onclick = () => openChat(sid, (txt) => backend.chat(sid, txt));
+      $('[data-a=call]', el).onclick = () => { const p = backend.peer(sid); if (p) startCall(p, nameOf(sid), false); };
+      const vc = $('[data-a=vcall]', el); if (vc) vc.onclick = () => { const p = backend.peer(sid); if (p) startCall(p, nameOf(sid), true); };
       $('[data-a=file]', el).onclick = async () => { const f = await pickFile(); if (f) { await backend.sendFile(sid, f); toast(T('Wysłano: {n}', { n: f.name })); } };
     });
   }
@@ -356,7 +485,7 @@
   function openChat(sid, send, inView) {
     const msgs = chats[sid] = chats[sid] || [];
     const html = `<h3>${T('Czat')}</h3><div class="chatlog" id="chatlog"></div><form class="row" id="chatForm"><input id="chatIn" autofocus autocomplete="off" placeholder="${T('Napisz wiadomość…')}"><button class="btn pri">${T('Wyślij')}</button></form>`;
-    const render = (root) => { const lg = $('#chatlog', root); if (!lg) return; lg.innerHTML = msgs.map((m) => `<div class="msg ${m.me ? 'me' : ''}">${esc(m.s)}</div>`).join('') || `<div class="muted">${T('Brak wiadomości.')}</div>`; lg.scrollTop = 1e9; };
+    const render = (root) => { const lg = $('#chatlog', root); if (!lg) return; lg.innerHTML = msgs.map((m) => `<div class="msg ${m.me ? 'me' : ''}${m.warn ? ' mwarn' : ''}">${esc(m.s)}</div>`).join('') || `<div class="muted">${T('Brak wiadomości.')}</div>`; lg.scrollTop = 1e9; };
     const wire = (root) => {
       render(root);
       $('#chatForm', root).onsubmit = (e) => { e.preventDefault(); const v = $('#chatIn', root).value.trim(); if (!v) return; send(v); msgs.push({ me: true, s: v }); $('#chatIn', root).value = ''; render(root); };
@@ -367,9 +496,11 @@
     else modal(html + `<div class="row end"><button class="btn" data-close="">${T('Zamknij')}</button></div>`, (d) => wire(d)).then(() => { openChat.sid = null; });
   }
   function gotChat(sid, s, inView) {
-    const msgs = chats[sid] = chats[sid] || []; msgs.push({ me: false, s });
+    const msgs = chats[sid] = chats[sid] || []; msgs.push({ me: false, s }); riskCheck(sid, s);
+    const risky = msgs.length && msgs[msgs.length - 1].warn;
     if (openChat.sid === sid) openChat.render();
     else if (inView) { $('#vBadge').hidden = false; toast(s, 4000); }
+    else if (risky) openChat(sid, (txt) => backend.chat(sid, txt));
     else toast(T('Nowa wiadomość: {s}', { s }), 5000);
     if (desktop && window.paker.attention && !inView) window.paker.attention();
   }
@@ -552,6 +683,8 @@
       }
     });
     c.on('file', (f) => saveIncoming(f));
+    wireCall(c, () => c.peerName || R.fmtId(id));
+    c.on('guard', (m) => { $('#vguard').hidden = !m.on; toolbar(); });
     c.on('closed', (r) => {
       if (C !== c) return;
       C = null; vid.srcObject = null; exitFull();
@@ -574,11 +707,16 @@
     $('#vPriv').classList.toggle('on', !!c.privacy);
     $('#vTools').hidden = !(L >= 3 && (caps.programs || (caps.actions || []).length));
     $('#vChat').hidden = !L;
+    $('#vCallA').hidden = !(L && caps.call);
+    $('#vCallV').hidden = !(L && caps.call && caps.call.video);
+    if (!c.guarded) $('#vguard').hidden = true;
     const ds = c.displays || []; const sel = $('#vDisp');
     sel.hidden = ds.length < 2; sel.innerHTML = ds.map((d) => `<option value="${d.i}">${esc(d.name || T('Ekran {n}', { n: d.i + 1 }))}${d.w ? ' (' + d.w + '×' + d.h + ')' : ''}</option>`).join('');
     wrap.classList.toggle('ctl', L >= 2 && !!caps.control);
     $('#vcur').hidden = !(isTv && L >= 2);
   }
+  $('#vCallA').onclick = () => C && startCall(C, C.peerName, false);
+  $('#vCallV').onclick = () => C && startCall(C, C.peerName, true);
   $('#vDisp').onchange = (e) => C && C.send({ t: 'display', i: Number(e.target.value) });
   $('#vClose').onclick = () => { if (C) C.close('local'); };
   $('#vFit').onclick = () => { fit = !fit; wrap.classList.toggle('real', !fit); };
@@ -659,7 +797,7 @@
     if (fit) { const s = Math.min(r.width / vw, r.height / vh); w = vw * s; h = vh * s; ox += (r.width - w) / 2; oy += (r.height - h) / 2; }
     return { x: Math.min(1, Math.max(0, (ev.clientX - ox) / w)), y: Math.min(1, Math.max(0, (ev.clientY - oy) / h)) };
   }
-  const canCtl = () => C && C.level >= 2 && C.caps && C.caps.control;
+  const canCtl = () => C && C.level >= 2 && C.caps && C.caps.control && !C.guarded;
   const send = (m) => { if (canCtl()) C.send(Object.assign({ t: 'in' }, m)); };
   function flushMove() { if (pendingMove) { send(pendingMove); pendingMove = null; } lastMove = performance.now(); }
   const BTN = { 0: 'left', 1: 'middle', 2: 'right' };

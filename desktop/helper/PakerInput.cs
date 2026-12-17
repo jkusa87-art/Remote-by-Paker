@@ -5,6 +5,8 @@
 //   W dy dx       – kółko (120 = jeden ząbek)
 //   K vk 1|0 ext  – klawisz wciśnięty / puszczony (ext = klawisz rozszerzony)
 //   T base64      – wpisz tekst (UTF-8 w base64)
+// Z parametrem --watch wypisuje (co 0,7 s, przy zmianie) tytuły widocznych okien jako „W base64” –
+// służy ochronie przed oszustwami (wykrywanie stron i programów finansowych).
 // Copyright © 2026 jkusa87-art – licencja GPL v3
 using System;
 using System.Runtime.InteropServices;
@@ -22,6 +24,43 @@ static class PakerInput
     [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
     [DllImport("user32.dll")] static extern IntPtr SetProcessDpiAwarenessContext(IntPtr v);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+
+    static string Titles()
+    {
+        var sb = new StringBuilder();
+        EnumWindows((h, l) =>
+        {
+            if (!IsWindowVisible(h) || IsIconic(h)) return true;
+            int n = GetWindowTextLength(h); if (n <= 0) return true;
+            var t = new StringBuilder(n + 1); GetWindowText(h, t, t.Capacity);
+            sb.Append(t.ToString().Replace('\n', ' ')).Append('\n');
+            return true;
+        }, IntPtr.Zero);
+        return sb.ToString();
+    }
+
+    static int Watch()
+    {
+        string last = null;
+        while (true)
+        {
+            string t = "";
+            try { t = Titles(); } catch { }
+            if (t != last)
+            {
+                last = t;
+                try { Console.Out.WriteLine("W " + Convert.ToBase64String(Encoding.UTF8.GetBytes(t))); Console.Out.Flush(); } catch { return 0; }
+            }
+            System.Threading.Thread.Sleep(700);
+        }
+    }
 
     const uint INPUT_MOUSE = 0, INPUT_KEYBOARD = 1;
     const uint KEYEVENTF_EXTENDEDKEY = 1, KEYEVENTF_KEYUP = 2, KEYEVENTF_UNICODE = 4;
@@ -48,8 +87,9 @@ static class PakerInput
         Send(list.ToArray());
     }
 
-    static int Main()
+    static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "--watch") return Watch();
         try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { try { SetProcessDPIAware(); } catch { } }
         Console.InputEncoding = Encoding.UTF8;
         string line;

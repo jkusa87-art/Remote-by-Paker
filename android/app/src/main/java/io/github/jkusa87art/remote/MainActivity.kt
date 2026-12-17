@@ -42,12 +42,18 @@ class MainActivity : Activity() {
     private var pendingDecide: Pair<String, Int>? = null
     private var ready = false
     private var pendingLink: String? = null
+    private var pendingMic: ((Boolean) -> Unit)? = null
+    private fun withMic(f: (Boolean) -> Unit) = runOnUiThread {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) f(true)
+        else { pendingMic = f; requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC) }
+    }
 
     private companion object {
         const val REQ_CAM = 11
         const val REQ_FILE = 12
         const val REQ_PROJ = 13
         const val REQ_NOTIF = 14
+        const val REQ_MIC = 15
         const val HOST = "appassets.androidplatform.net"
         val OK_SCHEME = Regex("^(https?|mailto):", RegexOption.IGNORE_CASE)
     }
@@ -79,10 +85,12 @@ class MainActivity : Activity() {
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
-                    if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
-                        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
-                        else { pendingPerm = request; requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAM) }
-                    } else request.deny()
+                    val res = request.resources.filter { it == PermissionRequest.RESOURCE_VIDEO_CAPTURE || it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+                    if (res.isEmpty()) { request.deny(); return@runOnUiThread }
+                    val need = res.map { if (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE) Manifest.permission.CAMERA else Manifest.permission.RECORD_AUDIO }
+                        .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+                    if (need.isEmpty()) request.grant(res.toTypedArray())
+                    else { pendingPerm = request; requestPermissions(need.toTypedArray(), REQ_CAM) }
                 }
             }
             override fun onShowFileChooser(webView: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
@@ -115,8 +123,15 @@ class MainActivity : Activity() {
         val ok = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
         if (requestCode == REQ_CAM) {
             val r = pendingPerm; pendingPerm = null
-            if (r != null) { if (ok) r.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else { r.deny(); toast(tr(R.string.no_camera)) } }
+            if (r != null) {
+                val granted = r.resources.filter {
+                    (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) ||
+                    (it == PermissionRequest.RESOURCE_AUDIO_CAPTURE && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                }
+                if (granted.isNotEmpty()) r.grant(granted.toTypedArray()) else { r.deny(); toast(tr(R.string.no_camera)) }
+            }
         }
+        if (requestCode == REQ_MIC) { val a = pendingMic; pendingMic = null; a?.invoke(ok) }
         if (requestCode == REQ_NOTIF) web.evaluateJavascript("window.PakerHostEvent&&PakerHostEvent('{\"e\":\"perm\"}')", null)
     }
 
@@ -166,6 +181,10 @@ class MainActivity : Activity() {
                 try { startActivityForResult(i, REQ_PROJ) } catch (e: Exception) { pendingDecide = null; core.decide(sid, 0) }
             }
         }
+        @JavascriptInterface fun hostCall(sid: String, video: Boolean) { withMic { ok -> if (ok) Hub.core?.callStart(sid) else Hub.listener?.invoke(JSONObject().put("e", "call").put("sid", sid).put("state", JSONObject.NULL)) } }
+        @JavascriptInterface fun hostCallAnswer(sid: String, ok: Boolean) { if (!ok) Hub.core?.callAnswer(sid, false) else withMic { g -> Hub.core?.callAnswer(sid, g) } }
+        @JavascriptInterface fun hostCallEnd(sid: String) { Hub.core?.callEnd(sid) }
+        @JavascriptInterface fun hostGuardAllow() { Hub.core?.allowGuard() }
         @JavascriptInterface fun hostSetLevel(sid: String, level: Int) { Hub.core?.setLevel(sid, level) }
         @JavascriptInterface fun hostDisconnect(sid: String) { Hub.core?.disconnect(sid) }
         @JavascriptInterface fun hostChat(sid: String, s: String) { Hub.core?.chat(sid, s) }
