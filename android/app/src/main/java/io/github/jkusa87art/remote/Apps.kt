@@ -20,7 +20,7 @@ object Apps {
         for (ri in pm.queryIntentActivities(main, 0) + pm.queryIntentActivities(tv, 0)) {
             val ai = ri.activityInfo.applicationInfo
             if (!seen.add(ai.packageName) || ai.packageName == ctx.packageName) continue
-            if (ai.flags and ApplicationInfo.FLAG_SYSTEM != 0 && ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP == 0) continue
+            if ((ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0 && (ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0) continue
             val ver = try { if (Build.VERSION.SDK_INT >= 33) pm.getPackageInfo(ai.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0)).versionName else @Suppress("DEPRECATION") pm.getPackageInfo(ai.packageName, 0).versionName } catch (_: Exception) { "" }
             out.add(JSONObject().put("id", ai.packageName).put("name", ai.loadLabel(pm).toString()).put("ver", ver ?: "").put("pub", ai.packageName))
         }

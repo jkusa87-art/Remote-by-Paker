@@ -277,7 +277,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
                 "auth" -> {
                     if (level > 0 || deciding) return
                     if (locked()) { send(JSONObject().put("t", "auth-fail").put("locked", true)); close("locked"); return }
-                    val fpH = fingerprint(pc?.localDescription?.description), fpC = fingerprint(pc?.remoteDescription?.description)
+                    val fpH = fingerprint(pc?.localDescription?.description); val fpC = fingerprint(pc?.remoteDescription?.description)
                     val mac = m.optString("mac")
                     val pws = conf.optJSONArray("passwords") ?: JSONArray()
                     var hit: JSONObject? = null
@@ -354,7 +354,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
             send(JSONObject().put("t", "file-start").put("id", id).put("name", name.take(200)).put("size", bytes.size))
             var o = 0
             while (o < bytes.size && !closed) {
-                while ((dc?.bufferedAmount() ?: 0) > 1 shl 20 && !closed) Thread.sleep(30)
+                while ((dc?.bufferedAmount() ?: 0L) > (1L shl 20) && !closed) Thread.sleep(30)
                 val n = minOf(48 * 1024, bytes.size - o)
                 send(JSONObject().put("t", "file-chunk").put("id", id).put("d", Base64.encodeToString(bytes, o, n, Base64.NO_WRAP)))
                 o += n
