@@ -2722,6 +2722,51 @@
 "Выключить микрофон",
 "Mikrofonu kapat",
 "麦克风静音"
+],
+"licencja GNU GPL v3": [
+"license GNU GPL v3",
+"Lizenz GNU GPL v3",
+"licence GNU GPL v3",
+"licencia GNU GPL v3",
+"licenza GNU GPL v3",
+"licença GNU GPL v3",
+"licentie GNU GPL v3",
+"licence GNU GPL v3",
+"licencia GNU GPL v3",
+"ліцензія GNU GPL v3",
+"лицензия GNU GPL v3",
+"lisans GNU GPL v3",
+"许可证 GNU GPL v3"
+],
+"Wybierz język": [
+"Choose your language",
+"Sprache wählen",
+"Choisissez votre langue",
+"Elige tu idioma",
+"Scegli la lingua",
+"Escolha o idioma",
+"Kies uw taal",
+"Vyberte jazyk",
+"Vyberte jazyk",
+"Оберіть мову",
+"Выберите язык",
+"Dilinizi seçin",
+"选择语言"
+],
+"Dalej": [
+"Next",
+"Weiter",
+"Suivant",
+"Siguiente",
+"Avanti",
+"Avançar",
+"Volgende",
+"Další",
+"Ďalej",
+"Далі",
+"Далее",
+"İleri",
+"下一步"
 ]
 };
   function pick(saved, system) {

@@ -81,23 +81,25 @@
     "zh": "在电脑、手机和 Android 电视之间远程协助。使用 ID 和一次性密码或二维码,需对方同意,提供三种访问级别。支持聊天、文件、语音和视频通话。防诈骗保护:打开银行和支付网站时,协助者会失去画面和控制。"
   },
   "platforms": {
-    "pl": "Windows · Android · Linux · przeglądarka",
-    "en": "Windows · Android · Linux · web",
-    "de": "Windows · Android · Linux · Web",
-    "fr": "Windows · Android · Linux · web",
-    "es": "Windows · Android · Linux · web",
-    "it": "Windows · Android · Linux · web",
-    "pt": "Windows · Android · Linux · web",
-    "nl": "Windows · Android · Linux · web",
-    "cs": "Windows · Android · Linux · prohlížeč",
-    "sk": "Windows · Android · Linux · prehliadač",
-    "uk": "Windows · Android · Linux · браузер",
-    "ru": "Windows · Android · Linux · браузер",
-    "tr": "Windows · Android · Linux · tarayıcı",
-    "zh": "Windows · Android · Linux · 网页版"
+    "pl": "Windows · macOS · Android · Linux · przeglądarka",
+    "en": "Windows · macOS · Android · Linux · web",
+    "de": "Windows · macOS · Android · Linux · Web",
+    "fr": "Windows · macOS · Android · Linux · web",
+    "es": "Windows · macOS · Android · Linux · web",
+    "it": "Windows · macOS · Android · Linux · web",
+    "pt": "Windows · macOS · Android · Linux · web",
+    "nl": "Windows · macOS · Android · Linux · web",
+    "cs": "Windows · macOS · Android · Linux · prohlížeč",
+    "sk": "Windows · macOS · Android · Linux · prehliadač",
+    "uk": "Windows · macOS · Android · Linux · браузер",
+    "ru": "Windows · macOS · Android · Linux · браузер",
+    "tr": "Windows · macOS · Android · Linux · tarayıcı",
+    "zh": "Windows · macOS · Android · Linux · 网页版"
   },
   "downloads": {
-    "linux": "Remote-Linux.AppImage"
+    "linux": "Remote-Linux.AppImage",
+    "mac-arm": "Remote-macOS-AppleSilicon.dmg",
+    "mac-x86": "Remote-macOS-Intel.dmg"
   },
   "privacy": "https://github.com/jkusa87-art/Remote-by-Paker/blob/main/PRIVACY.md"
 }

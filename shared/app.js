@@ -889,7 +889,7 @@
         <div class="row"><input id="sTu" placeholder="${T('Użytkownik')}" value="${esc(cfg.turnUser)}"><input id="sTp" type="password" placeholder="${T('Hasło')}" value="${esc(cfg.turnPass)}"></div>
         <div class="row"><button class="btn sm" id="sNewId" type="button">${T('Nadaj nowe ID')}</button></div>
       </details>
-      <p class="muted about">${esc(NAME)} ${esc(ver)} · © 2026 jkusa87-art · <a href="https://jkusa87-art.github.io/" target="_blank" rel="noopener">jkusa87-art.github.io</a> · <a href="https://github.com/jkusa87-art/Remote-by-Paker" target="_blank" rel="noopener">GitHub</a></p>
+      <p class="muted about">${esc(NAME)} ${esc(ver)} · © 2026 jkusa87-art · ${T('licencja GNU GPL v3')} · <a href="https://jkusa87-art.github.io/" target="_blank" rel="noopener">jkusa87-art.github.io</a> · <a href="https://github.com/jkusa87-art/Remote-by-Paker" target="_blank" rel="noopener">GitHub</a></p>
       <div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" id="sOk">${T('Zapisz')}</button></div>`, (d, close) => {
       const un = () => { $('#sUnLvRow', d).hidden = !$('#sUn', d).checked; }; $('#sUn', d).onchange = un; un();
       $('#sNewId', d).onclick = () => { cfg.id = R.newId(); cfg.token = R.hex(crypto.getRandomValues(new Uint8Array(8))); saveCfg(); location.reload(); };
@@ -906,6 +906,17 @@
       };
     });
   };
+  /* ====================== pierwsze uruchomienie (Android): animowana ikona, potem wybór języka ====================== */
+  if (android && !store.get('intro', false)) {
+    const ov = document.createElement('div'); ov.className = 'intro';
+    ov.innerHTML = `<img src="icon-anim.webp" alt=""><h2>${esc(NAME)}</h2><p class="muted">${T('połącz się i pomóż – albo poproś o pomoc')}</p>
+      <label class="fl">${T('Wybierz język')}<select id="introLang" data-notr>${Object.keys(I.NAMES).map((c) => `<option value="${c}"${c === LANG ? ' selected' : ''}>${I.NAMES[c]}</option>`).join('')}</select></label>
+      <button class="btn pri wide" id="introGo">${T('Dalej')}</button>`;
+    document.body.appendChild(ov);
+    $('#introLang', ov).onchange = (e) => { store.set('lang', e.target.value); try { localStorage.setItem('paker-lang', e.target.value); } catch (x) { /* nic */ } location.reload(); };
+    $('#introGo', ov).onclick = () => { store.set('intro', true); store.set('lang', $('#introLang', ov).value); ov.remove(); };
+    setTimeout(() => $('#introGo', ov).focus(), 50);
+  }
   window.addEventListener('beforeunload', () => { if (C) C.close('local'); if (backend && backend.h) backend.stop(); });
   window.PakerRemoteApp = { connectTo, cfg, get otp() { return otp; }, get backend() { return backend; }, get ctl() { return C; } };
 })();

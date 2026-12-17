@@ -6,6 +6,7 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 |---|---|---|
 | Windows | `desktop/` (Electron) | udostępnia ekran ze sterowaniem i łączy się z innymi |
 | Linux (AppImage) | `desktop/` | to samo; sterowanie przez `xdotool` (X11) |
+| macOS (Apple Silicon i Intel) | `desktop/` | łączy się z innymi; własny ekran pokazuje bez sterowania |
 | Android i Android TV | `android/` | udostępnia ekran (sterowanie dotykiem przez usługę ułatwień dostępu) i łączy się z innymi |
 | Przeglądarka | `web/` | łączy się z innymi; własny ekran może tylko pokazać (bez sterowania) |
 
@@ -51,7 +52,7 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 Po zmianie czegokolwiek w `shared/` uruchom `./sync.sh`.
 
 ## Wydanie
-Tag `vX.Y.Z` uruchamia workflow `Release`: `Remote-Windows.exe` (instalator NSIS), `Remote-Android.apk`, `Remote-Linux.AppImage`. Strona w przeglądarce: https://jkusa87-art.github.io/Remote-by-Paker/
+Tag `vX.Y.Z` (albo gałąź `wydaj-vX.Y.Z`) uruchamia workflow `Release`: `Remote-Windows.exe` (instalator NSIS), `Remote-Android.apk`, `Remote-Linux.AppImage`, `Remote-macOS-AppleSilicon.dmg`, `Remote-macOS-Intel.dmg`. Strona w przeglądarce: https://jkusa87-art.github.io/Remote-by-Paker/
 
 ## Licencja
 GNU GPL v3 — zob. `LICENSE.txt`. Autor: jkusa87-art.

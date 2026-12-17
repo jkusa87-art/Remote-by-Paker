@@ -1,6 +1,6 @@
 {
   "name": "remote-by-paker",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Pomoc Zdalna by Paker — połącz się i pomóż na odległość",
   "main": "main.js",
   "author": "jkusa87-art",
@@ -10,7 +10,8 @@
     "start": "node sync.js && electron .",
     "sync": "node sync.js",
     "dist": "node sync.js && electron-builder --linux AppImage",
-    "dist:win": "node sync.js && electron-builder --win dir"
+    "dist:win": "node sync.js && electron-builder --win dir",
+    "dist:mac": "node sync.js && electron-builder --mac dmg --arm64 --x64"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -20,17 +21,47 @@
     "appId": "io.github.jkusa87art.remote",
     "productName": "Remote Help by Paker",
     "executableName": "Remote Help by Paker",
-    "files": ["main.js", "preload.js", "vk.js", "bar.html", "bar.js", "bar-preload.js", "cover.html", "cover.js", "app/**/*", "icon.png"],
+    "files": [
+      "main.js",
+      "preload.js",
+      "vk.js",
+      "bar.html",
+      "bar.js",
+      "bar-preload.js",
+      "cover.html",
+      "cover.js",
+      "app/**/*",
+      "icon.png"
+    ],
     "win": {
       "target": "dir",
       "icon": "build/icon.ico",
-      "extraResources": [{ "from": "helper/PakerInput.exe", "to": "PakerInput.exe" }]
+      "extraResources": [
+        {
+          "from": "helper/PakerInput.exe",
+          "to": "PakerInput.exe"
+        }
+      ]
     },
     "linux": {
-      "target": ["AppImage"],
+      "target": [
+        "AppImage"
+      ],
       "icon": "icon.png",
       "category": "Network",
       "artifactName": "Remote-Linux.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "icon.png",
+      "category": "public.app-category.utilities",
+      "artifactName": "Remote-macOS-${arch}.${ext}",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Video calls during remote help sessions.",
+        "NSMicrophoneUsageDescription": "Voice and video calls during remote help sessions."
+      }
     }
   }
 }
