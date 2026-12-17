@@ -50,22 +50,54 @@
     "tr": "Bilgisayarlar, telefonlar ve Android TV’ler arasında uzaktan yardım: kimlik ve tek kullanımlık parola ya da QR kod, diğer kişinin onayı ve üç erişim düzeyi (izleme, kontrol, tam erişim). Sohbet, pano, dosyalar, programlar ve ekranı karartma. Hesapsız, şifreli bağlantı.",
     "zh": "在电脑、手机和 Android 电视之间远程协助:使用 ID 和一次性密码或二维码,需对方同意,提供三种访问级别(查看、控制、完全访问)。支持聊天、剪贴板、文件、程序列表和遮挡屏幕。无需账户,连接加密。"
   },
-  "platforms": [
-    "windows",
-    "android",
-    "linux",
-    "web"
-  ],
   "repo": "jkusa87-art/Remote-by-Paker",
   "asset": "Remote-Windows.exe",
   "silentArgs": "/S",
   "uninstallKey": "PakerRemote",
   "exe": "Remote Help by Paker.exe",
-  "android": "https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-Android.apk",
-  "web": "https://jkusa87-art.github.io/Remote-by-Paker/",
-  "privacy": "https://github.com/jkusa87-art/Remote-by-Paker/blob/main/PRIVACY.md",
   "icon": "https://jkusa87-art.github.io/img/remote.png",
   "anim": "https://jkusa87-art.github.io/img/remote-anim.webp",
-  "page": "https://jkusa87-art.github.io/",
-  "category": "narzedzia"
+  "page": "https://jkusa87-art.github.io/Remote-by-Paker/",
+  "web": "https://jkusa87-art.github.io/Remote-by-Paker/",
+  "category": "narzedzia",
+  "android": {
+    "package": "io.github.jkusa87art.remote",
+    "asset": "Remote-Android.apk"
+  },
+  "about": {
+    "pl": "Pomoc na odległość między komputerami, telefonami i telewizorami z Androidem. ID i hasło jednorazowe albo kod QR, zgoda drugiej osoby i trzy poziomy dostępu. Czat, pliki, rozmowy głosowe i wideo. Ochrona przed oszustwami: przy stronach banków i płatności pomocnik traci obraz i sterowanie.",
+    "en": "Remote help between computers, phones and Android TVs. ID and one-time password or a QR code, the other person’s consent and three access levels. Chat, files, voice and video calls. Scam protection: on banking and payment sites the helper loses picture and control.",
+    "de": "Fernhilfe zwischen Computern, Handys und Android-TVs. ID und Einmalpasswort oder QR-Code, Zustimmung der anderen Person und drei Zugriffsstufen. Chat, Dateien, Sprach- und Videoanrufe. Betrugsschutz: Bei Bank- und Zahlungsseiten verliert der Helfer Bild und Steuerung.",
+    "fr": "Assistance à distance entre ordinateurs, téléphones et TV Android. ID et mot de passe à usage unique ou code QR, accord de l’autre personne et trois niveaux d’accès. Discussion, fichiers, appels vocaux et vidéo. Anti-arnaque : sur les sites bancaires et de paiement, l’assistant perd l’image et le contrôle.",
+    "es": "Asistencia remota entre equipos, móviles y TV Android. ID y contraseña de un uso o código QR, consentimiento de la otra persona y tres niveles de acceso. Chat, archivos, llamadas de voz y vídeo. Protección antiestafas: en webs de bancos y pagos quien ayuda pierde imagen y control.",
+    "it": "Assistenza remota tra computer, telefoni e TV Android. ID e password monouso o codice QR, consenso dell’altra persona e tre livelli di accesso. Chat, file, chiamate vocali e video. Protezione antitruffa: su siti di banche e pagamenti chi aiuta perde immagine e controllo.",
+    "pt": "Ajuda remota entre computadores, celulares e TVs Android. ID e senha de uso único ou código QR, consentimento da outra pessoa e três níveis de acesso. Chat, arquivos, chamadas de voz e vídeo. Proteção contra golpes: em sites de bancos e pagamentos quem ajuda perde imagem e controle.",
+    "nl": "Hulp op afstand tussen computers, telefoons en Android-tv’s. ID en eenmalig wachtwoord of QR-code, toestemming van de ander en drie toegangsniveaus. Chat, bestanden, spraak- en videogesprekken. Fraudebescherming: bij bank- en betaalsites verliest de helper beeld en bediening.",
+    "cs": "Vzdálená pomoc mezi počítači, telefony a televizory s Androidem. ID a jednorázové heslo nebo QR kód, souhlas druhé osoby a tři úrovně přístupu. Chat, soubory, hlasové a videohovory. Ochrana před podvody: u stránek bank a plateb pomocník ztratí obraz i ovládání.",
+    "sk": "Vzdialená pomoc medzi počítačmi, telefónmi a televízormi s Androidom. ID a jednorazové heslo alebo QR kód, súhlas druhej osoby a tri úrovne prístupu. Chat, súbory, hlasové a videohovory. Ochrana pred podvodmi: pri stránkach bánk a platieb pomocník stratí obraz aj ovládanie.",
+    "uk": "Віддалена допомога між комп’ютерами, телефонами й Android TV. ID та одноразовий пароль або QR-код, згода іншої людини та три рівні доступу. Чат, файли, голосові й відеодзвінки. Захист від шахраїв: на сайтах банків і платежів помічник втрачає зображення й керування.",
+    "ru": "Удалённая помощь между компьютерами, телефонами и Android TV. ID и одноразовый пароль или QR-код, согласие другого человека и три уровня доступа. Чат, файлы, голосовые и видеозвонки. Защита от мошенников: на сайтах банков и платежей помощник теряет изображение и управление.",
+    "tr": "Bilgisayarlar, telefonlar ve Android TV’ler arasında uzaktan yardım. Kimlik ve tek kullanımlık parola ya da QR kod, diğer kişinin onayı ve üç erişim düzeyi. Sohbet, dosyalar, sesli ve görüntülü arama. Dolandırıcılık koruması: banka ve ödeme sitelerinde yardımcı görüntüyü ve kontrolü kaybeder.",
+    "zh": "在电脑、手机和 Android 电视之间远程协助。使用 ID 和一次性密码或二维码,需对方同意,提供三种访问级别。支持聊天、文件、语音和视频通话。防诈骗保护:打开银行和支付网站时,协助者会失去画面和控制。"
+  },
+  "platforms": {
+    "pl": "Windows · Android · Linux · przeglądarka",
+    "en": "Windows · Android · Linux · web",
+    "de": "Windows · Android · Linux · Web",
+    "fr": "Windows · Android · Linux · web",
+    "es": "Windows · Android · Linux · web",
+    "it": "Windows · Android · Linux · web",
+    "pt": "Windows · Android · Linux · web",
+    "nl": "Windows · Android · Linux · web",
+    "cs": "Windows · Android · Linux · prohlížeč",
+    "sk": "Windows · Android · Linux · prehliadač",
+    "uk": "Windows · Android · Linux · браузер",
+    "ru": "Windows · Android · Linux · браузер",
+    "tr": "Windows · Android · Linux · tarayıcı",
+    "zh": "Windows · Android · Linux · 网页版"
+  },
+  "downloads": {
+    "linux": "Remote-Linux.AppImage"
+  },
+  "privacy": "https://github.com/jkusa87-art/Remote-by-Paker/blob/main/PRIVACY.md"
 }
