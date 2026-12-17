@@ -131,3 +131,35 @@ jobs:
           files: |
             Remote-Windows.exe
             Remote-Setup-*.exe
+  desktop-mac:
+    runs-on: macos-latest
+    steps:
+      - name: Znacznik wydania
+        shell: bash
+        run: |
+          T="${{ inputs.tag || github.ref_name }}"; T="${T#wydaj-}"
+          echo "TAG=$T" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Wersja z tagu wydania
+        shell: bash
+        working-directory: desktop
+        run: |
+          V="${TAG#v}"
+          case "$V" in [0-9]*) npm version "$V" --no-git-tag-version --allow-same-version ;; esac
+      - name: Build DMG (Apple Silicon i Intel)
+        working-directory: desktop
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+        run: |
+          npm install
+          npm run dist:mac -- --publish never
+          mv dist/Remote-macOS-arm64.dmg ../Remote-macOS-AppleSilicon.dmg
+          mv dist/Remote-macOS-x64.dmg ../Remote-macOS-Intel.dmg
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'wydaj-')
+        with:
+          tag_name: ${{ env.TAG }}
+          files: |
+            Remote-macOS-AppleSilicon.dmg
+            Remote-macOS-Intel.dmg
