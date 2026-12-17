@@ -97,6 +97,26 @@ function key(code, down, ch) {
   }
 }
 
+/* ---------------- ochrona przed oszustwami: tytuły widocznych okien ---------------- */
+let watcher = null, watchTimer = null, lastTitles = null;
+function emitTitles(t) { if (t !== lastTitles) { lastTitles = t; if (win) win.webContents.send('fg', t); } }
+function guardWatch(on) {
+  if (!on) { try { watcher && watcher.kill(); } catch { /* nic */ } watcher = null; clearInterval(watchTimer); watchTimer = null; return; }
+  if (isWin) {
+    if (watcher) return;
+    const h = helperPath(); if (!h) return;
+    watcher = cp.spawn(h, ['--watch'], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    let buf = '';
+    watcher.stdout.on('data', (d) => {
+      buf += d.toString('latin1'); let i;
+      while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line.startsWith('W ')) emitTitles(Buffer.from(line.slice(2), 'base64').toString('utf8')); }
+    });
+    watcher.on('exit', () => { watcher = null; });
+  } else if (isLinux && hasXdotool() && !watchTimer) {
+    watchTimer = setInterval(() => cp.execFile('xdotool', ['getactivewindow', 'getwindowname'], { timeout: 900 }, (e, out) => { if (!e) emitTitles(String(out).trim()); }), 1000);
+  }
+}
+
 /* ---------------- zasłonięcie ekranu ---------------- */
 function privacy(on) {
   for (const w of covers.values()) if (!w.isDestroyed()) w.destroy();
@@ -202,6 +222,7 @@ ipcMain.on('clipWrite', (e, s) => clipboard.writeText(String(s)));
 ipcMain.on('input', (e, m) => input(m || {}));
 ipcMain.on('useDisplay', (e, id) => { curDisplay = id; });
 ipcMain.on('privacy', (e, on) => privacy(!!on));
+ipcMain.on('guardWatch', (e, on) => guardWatch(!!on));
 ipcMain.on('sessionBar', (e, st) => sessionBar(st));
 ipcMain.on('setLang', (e, l) => { lang = String(l); });
 ipcMain.on('loginItem', (e, on) => { if (isWin) app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] }); });
@@ -236,6 +257,6 @@ else {
     session.defaultSession.setPermissionCheckHandler((wc, permission) => ['media', 'display-capture', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen'].includes(permission));
     createWindow();
   });
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); try { helper && helper.kill(); } catch { /* nic */ } });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); guardWatch(false); try { helper && helper.kill(); } catch { /* nic */ } });
   app.on('window-all-closed', () => app.quit());
 }

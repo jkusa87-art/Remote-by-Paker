@@ -32,6 +32,8 @@ class HostService : Service() {
         const val N_REQ = 8
         @Volatile private var capturing = false
         @Volatile private var running = false
+        @Volatile private var inCall = false
+        fun callActive(ctx: Context, on: Boolean) { if (inCall != on) { inCall = on; if (running) ctx.startService(Intent(ctx, HostService::class.java).setAction("fg")) } }
         @Volatile private var names: List<String> = emptyList()
 
         fun start(ctx: Context, conf: String) = launch(ctx, Intent(ctx, HostService::class.java).setAction("start").putExtra("conf", conf))
@@ -89,10 +91,13 @@ class HostService : Service() {
     private fun foreground() {
         val n = build(this)
         if (Build.VERSION.SDK_INT >= 34) {
-            val type = if (capturing) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            startForeground(N_ID, n, type)
+            var type = if (capturing) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            if (inCall && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            try { startForeground(N_ID, n, type) } catch (e: Exception) { startForeground(N_ID, n, type and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE.inv()) }
         } else if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(N_ID, n, if (capturing) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0)
+            var type = if (capturing) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
+            if (inCall && Build.VERSION.SDK_INT >= 30) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            try { startForeground(N_ID, n, type) } catch (e: Exception) { startForeground(N_ID, n, if (capturing) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0) }
         } else startForeground(N_ID, n)
     }
 

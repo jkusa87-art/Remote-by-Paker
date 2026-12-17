@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const sync = (k) => ipcRenderer.sendSync('sync', k);
 contextBridge.exposeInMainWorld('paker', {
+  guardWatch: (on) => ipcRenderer.send('guardWatch', !!on),
   hostname: () => sync('hostname'),
   platform: () => sync('platform'),
   version: () => sync('version'),
@@ -12,6 +13,7 @@ contextBridge.exposeInMainWorld('paker', {
   input: (m) => ipcRenderer.send('input', m),
   privacy: (on) => ipcRenderer.send('privacy', !!on),
   sessionBar: (st) => ipcRenderer.send('sessionBar', st),
+  onForeground: (cb) => { ipcRenderer.send('guardWatch', true); ipcRenderer.on('fg', (e, t) => cb(String(t))); },
   onBar: (cb) => ipcRenderer.on('bar', (e, a) => cb(a)),
   programs: () => ipcRenderer.invoke('programs'),
   uninstall: (id) => ipcRenderer.invoke('uninstall', id),

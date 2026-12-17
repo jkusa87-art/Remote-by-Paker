@@ -16,6 +16,9 @@ Remote assistance from the Paker family. Connects computers, phones and Android 
 
 The level can be changed during the session and the connection can be ended at any time.
 
+## Calls and scam protection
+Text chat, file transfer both ways, **voice and video calls** during a session. When a banking/payment/crypto site or app is in front on the shared device, the helper instantly loses picture and control, screen blanking is switched off and the person at the device gets a warning with a **Disconnect** button. Chat messages with words like “BLIK”, “transfer”, “money”, “SMS code” are shown with a warning.
+
 ## Security
 Peer-to-peer WebRTC (DTLS-SRTP). The signalling server (public PeerJS server by default, configurable) only matches IDs. The password is never sent: an HMAC-SHA256 challenge bound to both sides' DTLS fingerprints proves it. Every connection needs consent at the device unless unattended access with a permanent password is turned on there.
 

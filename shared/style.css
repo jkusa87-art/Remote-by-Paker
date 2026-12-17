@@ -132,3 +132,14 @@ body.inview{overflow:hidden}
 #showQr{margin-top:12px}
 .cbtns{display:flex;gap:8px;margin-top:12px}.cbtns .btn{margin-top:0}.cbtns #conBtn{flex:3}.cbtns #scanQr{flex:2}
 @media (max-width:420px){.cbtns{flex-direction:column}}
+.vguard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,14,24,.92);color:#e7ecf6;text-align:center;padding:24px;z-index:3}
+.vguard svg{width:48px;height:48px;color:#f5b53d}.vguard b{font-size:20px}.vguard span{max-width:520px;color:#b8c3da}
+.callbox{position:fixed;right:14px;bottom:62px;width:300px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px #000a;z-index:45;overflow:hidden}
+.callbox .cvid{position:relative;background:#000;height:64px}
+.callbox.vid .cvid{height:200px}
+.callbox #cRemote{width:100%;height:100%;object-fit:cover}
+.callbox #cLocal{position:absolute;right:6px;bottom:6px;width:80px;height:60px;object-fit:cover;border-radius:6px;border:1px solid #fff4}
+.callbox .cname{position:absolute;left:10px;top:8px;color:#fff;font-weight:600;text-shadow:0 1px 3px #000}
+.callbox .crow{display:flex;align-items:center;gap:4px;padding:6px 8px}
+.msg.mwarn{align-self:stretch;max-width:none;background:rgba(245,181,61,.14);border-color:var(--warn);color:var(--txt);border-radius:8px;font-size:13px}
+.dlg h3 svg{vertical-align:-3px;color:var(--warn)}

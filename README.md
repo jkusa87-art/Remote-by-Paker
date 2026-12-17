@@ -20,7 +20,11 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 
 **Zasłonięcie ekranu (Windows):** osoba pomagająca może wygasić monitor drugiej osoby, a sama nadal widzi pulpit (np. gdy loguje się do swoich kont albo wpisuje hasło). Osoba przy komputerze widzi komunikat i pasek z przyciskami **Odsłoń ekran** i **Rozłącz**, a skrót **Ctrl+Alt+Shift+U** zawsze odsłania ekran.
 
-**Inne funkcje:** czat, kilka monitorów, pełny ekran, klawisze specjalne (Win, Alt+Tab, Ctrl+Shift+Esc…), wysyłanie tekstu, ostatnie połączenia (3 widoczne, reszta pod „Pokaż więcej”), stałe hasło i dostęp bez potwierdzania (dla własnego komputera lub telewizora), uruchamianie z Windows, pilot telewizora jako mysz (strzałki + OK), sterowanie z telefonu dotykiem (stuknięcie = klik, przytrzymanie = prawy klik, dwa palce = przewijanie).
+**Rozmowy:** czat tekstowy, przesyłanie plików w obie strony, **rozmowa głosowa** i **rozmowa wideo** w trakcie połączenia (każda strona może zadzwonić, druga odbiera albo odrzuca). Na Androidzie po stronie udostępniającej – rozmowa głosowa.
+
+**Ochrona przed oszustwami:** gdy na udostępnianym urządzeniu jest na wierzchu strona lub aplikacja finansowa (bank, BLIK, płatności, przelewy, kryptowaluty – lista w `shared/guard.js`), osoba pomagająca natychmiast traci obraz i sterowanie, zasłonięcie ekranu wyłącza się, a osoba przy urządzeniu widzi ostrzeżenie z przyciskiem **Rozłącz**. Obraz wraca sam po zamknięciu strony; pokazać go wcześniej można dopiero po 10 sekundach namysłu. Wiadomości na czacie ze słowami typu „BLIK”, „przelew”, „pieniądze”, „kod z SMS” wyświetlają się z ostrzeżeniem. Na Windows sprawdzane są tytuły widocznych okien, na Androidzie aplikacje i adresy w przeglądarkach (przez usługę ułatwień dostępu).
+
+**Inne funkcje:** kilka monitorów, pełny ekran, klawisze specjalne (Win, Alt+Tab, Ctrl+Shift+Esc…), wysyłanie tekstu, ostatnie połączenia (3 widoczne, reszta pod „Pokaż więcej”), stałe hasło i dostęp bez potwierdzania (dla własnego komputera lub telewizora), uruchamianie z Windows, pilot telewizora jako mysz (strzałki + OK), sterowanie z telefonu dotykiem (stuknięcie = klik, przytrzymanie = prawy klik, dwa palce = przewijanie).
 
 **Języki (14):** polski, angielski, niemiecki, francuski, hiszpański, włoski, portugalski, niderlandzki, czeski, słowacki, ukraiński, rosyjski, turecki, chiński. Motyw: jak w systemie / jasny / ciemny.
 

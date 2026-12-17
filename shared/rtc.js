@@ -150,8 +150,43 @@
         this.emit('file', { name: f.name, bytes: all });
       }
     }
+    /* ---- rozmowa głosowa / wideo (te same połączenie, osobne ścieżki) ---- */
+    _callTrack(e) {
+      if (this.screenTx && e.transceiver === this.screenTx) return false;
+      if (!this.remoteCall) this.remoteCall = new MediaStream();
+      if (!this.remoteCall.getTracks().includes(e.track)) this.remoteCall.addTrack(e.track);
+      this.emit('call-stream', this.remoteCall);
+      return true;
+    }
+    callTransceivers() { return this.pc ? this.pc.getTransceivers().filter((t) => t !== this.screenTx && t.mid !== null && !t.stopped && (this.callMids || []).includes(t.mid)) : []; }
+    async attachCall() {
+      const st = this.localCall; const tx = this.callTransceivers();
+      for (const t of tx) {
+        const kind = t.receiver.track && t.receiver.track.kind; const tr = st ? st.getTracks().find((x) => x.kind === kind) || null : null;
+        try { t.direction = 'sendrecv'; await t.sender.replaceTrack(tr); if (tr && st) t.sender.setStreams && t.sender.setStreams(st); } catch (e) { /* nic */ }
+      }
+    }
+    stopLocalCall() {
+      if (this.localCall) this.localCall.getTracks().forEach((t) => t.stop());
+      this.localCall = null;
+      for (const t of this.callTransceivers()) { try { t.sender.replaceTrack(null); } catch (e) { /* nic */ } }
+    }
+    endCall(silent) {
+      if (!this.call) return;
+      if (!silent) this.send({ t: 'call-end' });
+      this.stopLocalCall(); this.call = null;
+      this.emit('call', null);
+    }
+    _onCallMsg(m) {
+      if (m.t === 'call-req') { if (this.call) { this.send({ t: 'call-no', busy: true }); return true; } this.call = { state: 'in', video: !!m.video }; this.emit('call', this.call); return true; }
+      if (m.t === 'call-no') { this.stopLocalCall(); this.call = null; this.emit('call', null); this.emit('call-declined', m); return true; }
+      if (m.t === 'call-end') { this.endCall(true); return true; }
+      if (m.t === 'call-mids') { this.callMids = m.mids || []; return true; }
+      return false;
+    }
     close(reason) {
       if (this.closedFlag) return; this.closedFlag = true;
+      try { this.stopLocalCall(); } catch (e) { /* nic */ }
       try { this.send({ t: 'bye' }); } catch (e) { /* nic */ }
       try { this.dc && this.dc.close(); } catch (e) { /* nic */ }
       try { this.pc && this.pc.close(); } catch (e) { /* nic */ }
@@ -201,7 +236,9 @@
       const pc = this._pc();
       pc.onicecandidate = (e) => { if (e.candidate) this.host.sig.send(this.src, 'CANDIDATE', { c: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); };
       pc.ondatachannel = (e) => { if (e.channel.label === 'ctl') this._bindDc(e.channel); };
+      pc.ontrack = (e) => this._callTrack(e);
       await pc.setRemoteDescription({ type: 'offer', sdp });
+      this.screenTx = pc.getTransceivers()[0];
       const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
       this.host.sig.send(this.src, 'ANSWER', { sdp: pc.localDescription.sdp });
       this._authTimer = setTimeout(() => { if (!this.level) this.close('timeout'); }, 120000);
@@ -243,6 +280,8 @@
       if (m.t === 'display') { await this._startMedia(m.i | 0); return; }
       if (m.t === 'file-start' || m.t === 'file-chunk' || m.t === 'file-end') { this._file(m, this.level >= LEVEL.FULL); return; }
       if (m.t === 'chat') { this.emit('chat', String(m.s || '').slice(0, 4000)); return; }
+      if (this._onCallMsg(m)) return;
+      if (m.t === 'call-ok') { if (this.call) await this.startCall(); return; }
       try { await o.handle(m, this); } catch (e) { console.error(e); }
     }
     async _startMedia(i) {
@@ -253,11 +292,14 @@
       const track = st.getVideoTracks()[0];
       try { if (track.contentHint !== undefined) track.contentHint = 'detail'; } catch (e) { /* nic */ }
       const old = this.stream; this.stream = st;
-      const snd = this.pc.getSenders().find((x) => x.track && x.track.kind === 'video');
-      if (snd) { await snd.replaceTrack(track); }
+      const tx = this.screenTx, snd = tx.sender;
+      if (this._screenSent) { if (!this.guarded) await snd.replaceTrack(track); }
       else {
-        const sender = this.pc.addTrack(track, st);
-        try { const p = sender.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}]; p.encodings[0].maxBitrate = 6000000; p.degradationPreference = 'maintain-resolution'; await sender.setParameters(p); } catch (e) { /* nieobsługiwane */ }
+        this._screenSent = true;
+        tx.direction = 'sendonly';
+        await snd.replaceTrack(this.guarded ? null : track);
+        try { snd.setStreams && snd.setStreams(st); } catch (e) { /* nic */ }
+        try { const p = snd.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}]; p.encodings[0].maxBitrate = 6000000; p.degradationPreference = 'maintain-resolution'; await snd.setParameters(p); } catch (e) { /* nieobsługiwane */ }
         this.pc.onicecandidate = (e) => { if (e.candidate) this.send({ t: 'ice', c: e.candidate.toJSON() }); };
         const off = await this.pc.createOffer(); await this.pc.setLocalDescription(off);
         this.send({ t: 'sdp', offer: this.pc.localDescription.sdp });
@@ -265,6 +307,33 @@
       track.onended = () => { if (this.stream === st) this.send({ t: 'info', k: 'ended' }); };
       if (old && old !== st) old.getTracks().forEach((t) => t.stop());
       this.send({ t: 'display', i });
+    }
+    /* rozmowa: host zawsze prowadzi negocjację (jedna strona składa oferty – bez kolizji) */
+    requestCall(video, stream) { this.localCall = stream; this.call = { state: 'out', video: !!video }; this.send({ t: 'call-req', video: !!video }); this.emit('call', this.call); }
+    async acceptCall(stream) { this.localCall = stream; await this.startCall(); }
+    declineCall() { this.call = null; this.send({ t: 'call-no' }); this.emit('call', null); }
+    async startCall() {
+      if (!this.call) return;
+      this.call.state = 'on'; this.emit('call', this.call);
+      let tx = this.callTransceivers();
+      if (!tx.length) {
+        const st = this.localCall || new MediaStream();
+        const a = st.getAudioTracks()[0], v = st.getVideoTracks()[0];
+        const ta = this.pc.addTransceiver(a || 'audio', { direction: 'sendrecv', streams: [st] });
+        const tv = this.pc.addTransceiver(v || 'video', { direction: 'sendrecv', streams: [st] });
+        const off = await this.pc.createOffer(); await this.pc.setLocalDescription(off);
+        this.callMids = [ta.mid, tv.mid];
+        this.send({ t: 'call-mids', mids: this.callMids });
+        this.send({ t: 'sdp', offer: this.pc.localDescription.sdp });
+      } else await this.attachCall();
+      this.send({ t: 'call-start', video: this.call.video });
+    }
+    /* ochrona przed oszustwami: wstrzymanie obrazu i sterowania */
+    async setGuard(on, what) {
+      on = !!on; if (this.guarded === on) return; this.guarded = on;
+      const snd = this.screenTx && this.screenTx.sender;
+      try { if (snd) await snd.replaceTrack(on ? null : (this.stream && this.stream.getVideoTracks()[0]) || null); } catch (e) { /* nic */ }
+      this.send({ t: 'guard', on, what: what || '' });
     }
     setLevel(l) { this.level = l; this.send({ t: 'level', level: l, caps: this.host.o.caps(l) }); this.host.emit('change'); }
     close(reason) {
@@ -288,10 +357,10 @@
         if (this.pc) return;
         this.emit('phase', 'peer');
         const pc = this._pc();
-        pc.addTransceiver('video', { direction: 'recvonly' });
+        this.screenTx = pc.addTransceiver('video', { direction: 'recvonly' });
         this._bindDc(pc.createDataChannel('ctl', { ordered: true }));
         pc.onicecandidate = (e) => { if (e.candidate) sig.send(dst, 'CANDIDATE', { c: e.candidate.toJSON() }); };
-        pc.ontrack = (e) => { this.stream = e.streams[0] || new MediaStream([e.track]); this.emit('stream', this.stream); };
+        pc.ontrack = (e) => { if (this._callTrack(e)) return; this.stream = new MediaStream([e.track]); this.emit('stream', this.stream); };
         const off = await pc.createOffer(); await pc.setLocalDescription(off);
         sig.send(dst, 'OFFER', { sdp: pc.localDescription.sdp });
       });
@@ -325,14 +394,21 @@
       if (m.t === 'sdp' && m.offer) {
         this.pc.onicecandidate = (e) => { if (e.candidate) this.send({ t: 'ice', c: e.candidate.toJSON() }); };
         await this.pc.setRemoteDescription({ type: 'offer', sdp: m.offer });
+        await this.attachCall();
         const a = await this.pc.createAnswer(); await this.pc.setLocalDescription(a);
         this.send({ t: 'sdp', answer: this.pc.localDescription.sdp });
         return;
       }
       if (m.t === 'ice' && m.c) { try { await this.pc.addIceCandidate(m.c); } catch (e) { /* nic */ } return; }
       if (m.t === 'file-start' || m.t === 'file-chunk' || m.t === 'file-end') { this._file(m, true); return; }
+      if (this._onCallMsg(m)) return;
+      if (m.t === 'call-start') { if (this.call) { this.call.state = 'on'; this.call.video = !!m.video; await this.attachCall(); this.emit('call', this.call); } return; }
+      if (m.t === 'guard') { this.guarded = !!m.on; this.emit('guard', m); return; }
       this.emit('msg', m);
     }
+    requestCall(video, stream) { this.localCall = stream; this.call = { state: 'out', video: !!video }; this.send({ t: 'call-req', video: !!video }); this.emit('call', this.call); }
+    acceptCall(stream) { this.localCall = stream; this.call.state = 'wait'; this.send({ t: 'call-ok' }); this.emit('call', this.call); this.attachCall(); }
+    declineCall() { this.call = null; this.send({ t: 'call-no' }); this.emit('call', null); }
   }
 
   return { DEFAULTS, LEVEL, PREFIX, Signal, Host, Controller, newPassword, newId, fmtId, normPw, sha256, hmac, proof, fingerprint, hex, utf8, b64, unb64 };
