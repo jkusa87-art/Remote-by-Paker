@@ -161,7 +161,7 @@ function sessionBar(st) {
   barPrivacy = !!st.privacy;
   barTexts = st.t || barTexts;
   barTexts.hint = 'Ctrl+Alt+Shift+U';
-  const pd = screen.getPrimaryDisplay().workArea, W = 560, H = 52;
+  const pd = screen.getPrimaryDisplay().workArea, W = 640, H = 52;
   if (!bar || bar.isDestroyed()) {
     bar = new BrowserWindow({
       width: W, height: H, x: Math.round(pd.x + (pd.width - W) / 2), y: pd.y + 6, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true,
