@@ -772,6 +772,16 @@
     const ok = await C.sendFile(f.name, f.bytes, (p) => { $('#toast').textContent = T('Wysyłanie: {n}…', { n: f.name }) + ' ' + Math.round(p * 100) + '%'; });
     toast(ok ? T('Wysłano: {n}', { n: f.name }) : T('Nie udało się wysłać pliku.'));
   };
+  /* przeciągnięcie pliku na obraz = wysłanie na drugie urządzenie */
+  async function sendDropped(f) {
+    if (!C || !(C.level >= 3 && C.caps && C.caps.files)) { toast(T('Druga strona nie przyjmuje plików przy tym poziomie dostępu.')); return; }
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    toast(T('Wysyłanie: {n}…', { n: f.name }), 60000);
+    const ok = await C.sendFile(f.name, bytes, (p) => { $('#toast').textContent = T('Wysyłanie: {n}…', { n: f.name }) + ' ' + Math.round(p * 100) + '%'; });
+    toast(ok ? T('Wysłano: {n}', { n: f.name }) : T('Nie udało się wysłać pliku.'));
+  }
+  wrap.addEventListener('dragover', (e) => { if (C) e.preventDefault(); });
+  wrap.addEventListener('drop', async (e) => { if (!C) return; e.preventDefault(); for (const f of Array.from(e.dataTransfer.files || []).slice(0, 5)) await sendDropped(f); });
   $('#vPriv').onclick = () => {
     if (!C) return;
     if (!C.privacy) modal(`<h3>${T('Zasłoń ekran')}</h3><p>${T('Monitor drugiej osoby zrobi się czarny, a Ty nadal będziesz widzieć jej pulpit. Ona zobaczy komunikat i w każdej chwili może ekran odsłonić albo zakończyć połączenie.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="1">${T('Zasłoń')}</button></div>`).then((v) => { if (v && C) C.send({ t: 'privacy', on: true }); });
