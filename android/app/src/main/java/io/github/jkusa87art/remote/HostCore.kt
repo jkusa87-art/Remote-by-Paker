@@ -276,7 +276,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
         val m = try { JSONObject(text) } catch (e: Exception) { return }
         val id = m.optString("i"); val src = m.optString("src")
         if (id.isEmpty() || src.isEmpty() || src == myId() || !seen.add(id)) return
-        if (seen.size > 2000) { val it = seen.iterator(); repeat(1500) { if (it.hasNext()) { it.next(); it.remove() } } }
+        if (seen.size > 2000) { val iter = seen.iterator(); repeat(1500) { if (iter.hasNext()) { iter.next(); iter.remove() } } }
         if (Math.abs(System.currentTimeMillis() - m.optLong("t", System.currentTimeMillis())) > 600_000) return
         val p = m.optJSONObject("payload") ?: JSONObject()
         when (m.optString("type")) {
