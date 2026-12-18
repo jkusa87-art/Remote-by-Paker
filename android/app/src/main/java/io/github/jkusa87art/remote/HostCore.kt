@@ -15,6 +15,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okio.ByteString
 import org.json.JSONArray
 import org.json.JSONObject
 import org.webrtc.*
@@ -37,11 +38,8 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
     private val http = OkHttpClient.Builder().pingInterval(25, TimeUnit.SECONDS).build()
     private val rnd = SecureRandom()
     private var conf = JSONObject()
-    private var ws: WebSocket? = null
     private var online = false
     private var stopped = true
-    private var retry = 0
-    private var hb: ScheduledFuture<*>? = null
     private val sessions = LinkedHashMap<String, Session>()
     private val fails = ArrayList<Long>()
 
@@ -148,15 +146,101 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
         HostService.captureStopped(ctx)
     }
 
-    /* ---------- sygnalizacja ---------- */
-    fun start(c: JSONObject) = exec.execute { conf = c; stopped = false; retry = 0; connect() }
+    /* ---------- sygnalizacja: publiczne brokery MQTT przez WebSocket (jak shared/rtc.js) ----------
+       Temat = skrót SHA-256 z ID, treść szyfrowana AES-GCM kluczem z ID tego urządzenia, kilka brokerów naraz. */
+    private val brokers = ArrayList<Broker>()
+    private val seen = LinkedHashSet<String>()
+    private fun myId() = conf.optString("id")
+    private fun topic(id: String) = "pakerrd/v1/" + hex(sha("topic|$id")).take(32)
+    private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray(Charsets.UTF_8))
+    private fun seal(text: String): ByteArray {
+        val iv = ByteArray(12).also { rnd.nextBytes(it) }
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.ENCRYPT_MODE, SecretKeySpec(sha("key|" + myId()), "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
+        return iv + c.doFinal(text.toByteArray(Charsets.UTF_8))
+    }
+    private fun unseal(b: ByteArray): String? = try {
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, SecretKeySpec(sha("key|" + myId()), "AES"), javax.crypto.spec.GCMParameterSpec(128, b, 0, 12))
+        String(c.doFinal(b, 12, b.size - 12), Charsets.UTF_8)
+    } catch (e: Exception) { null }
+    private fun mqStr(s: String): ByteArray { val b = s.toByteArray(Charsets.UTF_8); return byteArrayOf((b.size shr 8).toByte(), (b.size and 255).toByte()) + b }
+    private fun mqPkt(t: Int, body: ByteArray): ByteArray {
+        val h = java.io.ByteArrayOutputStream(); h.write(t); var n = body.size
+        do { var x = n % 128; n /= 128; if (n > 0) x = x or 128; h.write(x) } while (n > 0)
+        h.write(body); return h.toByteArray()
+    }
+
+    inner class Broker(private val url: String) {
+        var ws: WebSocket? = null
+        var ready = false
+        private var retry = 0
+        private var ping: ScheduledFuture<*>? = null
+        private var buf = ByteArray(0)
+        val queue = ArrayList<Triple<String, ByteArray, Long>>()
+
+        fun connect() {
+            if (stopped) return
+            val req = try { Request.Builder().url(url.replaceFirst("wss://", "https://").replaceFirst("ws://", "http://")).header("Sec-WebSocket-Protocol", "mqtt").build() } catch (e: Exception) { later(); return }
+            buf = ByteArray(0)
+            ws = http.newWebSocket(req, object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) = exec.execute {
+                    if (webSocket !== ws) return@execute
+                    webSocket.send(ByteString.of(*mqPkt(0x10, mqStr("MQTT") + byteArrayOf(4, 2, 0, 60) + mqStr("pk" + hex(ByteArray(8).also { rnd.nextBytes(it) })))))
+                }
+                override fun onMessage(webSocket: WebSocket, bytes: ByteString) = exec.execute { if (webSocket === ws) { buf += bytes.toByteArray(); parse() } }
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = exec.execute { if (webSocket === ws) down() }
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = exec.execute { if (webSocket === ws) down() }
+            })
+        }
+        private fun parse() {
+            while (true) {
+                val b = buf; if (b.size < 2) return
+                var len = 0; var mul = 1; var i = 1
+                while (true) { if (i >= b.size) return; val x = b[i].toInt() and 255; len += (x and 127) * mul; mul *= 128; if (x and 128 == 0) break; i++; if (i > 4) { ws?.cancel(); return } }
+                val start = i + 1; val end = start + len; if (b.size < end) return
+                val t = b[0].toInt() and 0xf0; val body = b.copyOfRange(start, end); buf = b.copyOfRange(end, b.size)
+                when (t) {
+                    0x20 -> if (body.size > 1 && body[1].toInt() == 0) ws?.send(ByteString.of(*mqPkt(0x82, byteArrayOf(0, 1) + mqStr(topic(myId())) + byteArrayOf(0)))) else ws?.cancel()
+                    0x90 -> {
+                        ready = true; retry = 0
+                        ping?.cancel(false); ping = exec.scheduleAtFixedRate({ ws?.send(ByteString.of(0xc0.toByte(), 0)) }, 30, 30, TimeUnit.SECONDS)
+                        val now = System.currentTimeMillis()
+                        for ((tp, data, at) in queue.toList()) if (now - at < 30000) publish(tp, data)
+                        queue.clear()
+                        if (!online) { online = true; emitNet() }
+                    }
+                    0x30 -> {
+                        val tl = ((body[0].toInt() and 255) shl 8) or (body[1].toInt() and 255)
+                        var off = 2 + tl; if ((b[0].toInt() and 6) != 0) off += 2
+                        if (off <= body.size) onSignal(body.copyOfRange(off, body.size))
+                    }
+                }
+            }
+        }
+        fun publish(tp: String, data: ByteArray): Boolean {
+            val w = ws ?: return false
+            if (!ready) return false
+            return w.send(ByteString.of(*mqPkt(0x30, mqStr(tp) + data)))
+        }
+        private fun down() {
+            ready = false; ws = null; ping?.cancel(false)
+            val any = brokers.any { it.ready }
+            if (online != any) { online = any; emitNet() }
+            later()
+        }
+        private fun later() { if (stopped) return; val d = minOf(30000L, 1000L shl minOf(retry++, 5)); exec.schedule({ if (!stopped && ws == null && brokers.contains(this)) connect() }, d, TimeUnit.MILLISECONDS) }
+        fun close() { ping?.cancel(false); val w = ws; ws = null; ready = false; try { w?.send(ByteString.of(0xe0.toByte(), 0)); w?.close(1000, null) } catch (_: Exception) {} }
+    }
+
+    fun start(c: JSONObject) = exec.execute { conf = c; stopped = false; connect() }
     fun config(c: JSONObject) = exec.execute {
         val restart = c.optString("signal") != conf.optString("signal") || c.optString("id") != conf.optString("id")
         conf = c
-        if (restart && !stopped) { ws?.close(1000, null); ws = null; connect() }
+        if (restart && !stopped) connect()
     }
     fun stop() = exec.execute {
-        stopped = true; hb?.cancel(false); ws?.close(1000, null); ws = null; online = false
+        stopped = true; for (b in brokers) b.close(); brokers.clear(); online = false
         for (s in sessions.values.toList()) s.close("stopped")
         sessions.clear(); stopCapture(); emitNet(); emitSessions()
     }
@@ -166,36 +250,38 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
 
     private fun connect() {
         if (stopped) return
-        val sig = conf.optString("signal", "wss://0.peerjs.com:443/peerjs")
-        val url = sig + (if (sig.contains("?")) "&" else "?") + "key=" + enc(conf.optString("key", "peerjs")) + "&id=" + enc(conf.optString("id")) + "&token=" + enc(conf.optString("token")) + "&version=1.5.4"
-        val req = try { Request.Builder().url(url.replaceFirst("wss://", "https://").replaceFirst("ws://", "http://")).build() } catch (e: Exception) { later(); return }
-        ws = http.newWebSocket(req, object : WebSocketListener() {
-            override fun onMessage(webSocket: WebSocket, text: String) = exec.execute { if (webSocket === ws) onSignal(text) }
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = exec.execute { if (webSocket === ws) down() }
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = exec.execute { if (webSocket === ws) down() }
-        })
-        hb?.cancel(false)
-        hb = exec.scheduleAtFixedRate({ ws?.send("{\"type\":\"HEARTBEAT\"}") }, 20, 20, TimeUnit.SECONDS)
+        for (b in brokers) b.close(); brokers.clear(); online = false
+        val list = conf.optString("signal").ifBlank { "wss://broker.emqx.io:8084/mqtt wss://broker.hivemq.com:8884/mqtt" }
+            .split(Regex("[\\s,]+")).filter { it.startsWith("ws") && !it.contains("peerjs") }
+            .ifEmpty { listOf("wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt") }
+        for (u in list) { val b = Broker(u); brokers.add(b); b.connect() }
+        emitNet()
     }
-    private fun down() { online = false; ws = null; emitNet(); later() }
-    private fun later() { if (stopped) return; val d = minOf(30000L, 1000L shl minOf(retry++, 5)); exec.schedule({ if (!stopped && ws == null) connect() }, d, TimeUnit.MILLISECONDS) }
-    private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
-    private fun sig(dst: String, type: String, payload: JSONObject) { ws?.send(JSONObject().put("type", type).put("dst", dst).put("payload", payload).toString()) }
 
-    private fun onSignal(text: String) {
+    private fun sig(dst: String, type: String, payload: JSONObject) {
+        val text = JSONObject().put("i", hex(ByteArray(8).also { rnd.nextBytes(it) })).put("t", System.currentTimeMillis()).put("src", myId()).put("type", type).put("payload", payload).toString()
+        val body = try { seal(text) } catch (e: Exception) { return }
+        val tp = topic(dst)
+        for (b in brokers) if (!b.publish(tp, body)) b.queue.add(Triple(tp, body, System.currentTimeMillis()))
+    }
+
+    private fun onSignal(data: ByteArray) {
+        val text = unseal(data) ?: return
         val m = try { JSONObject(text) } catch (e: Exception) { return }
+        val id = m.optString("i"); val src = m.optString("src")
+        if (id.isEmpty() || src.isEmpty() || src == myId() || !seen.add(id)) return
+        if (seen.size > 2000) { val it = seen.iterator(); repeat(1500) { if (it.hasNext()) { it.next(); it.remove() } } }
+        if (Math.abs(System.currentTimeMillis() - m.optLong("t", System.currentTimeMillis())) > 600_000) return
+        val p = m.optJSONObject("payload") ?: JSONObject()
         when (m.optString("type")) {
-            "OPEN" -> { online = true; retry = 0; emitNet() }
-            "ID-TAKEN" -> { events(JSONObject().put("e", "taken")); stopped = true; ws?.close(1000, null) }
             "OFFER" -> {
-                val src = m.optString("src"); val p = m.optJSONObject("payload") ?: return
                 if (!src.startsWith("pakerrd-")) return
                 sessions.remove(src)?.close("replaced")
                 if (sessions.size >= 3) { sig(src, "LEAVE", JSONObject().put("reason", "busy")); return }
                 val s = Session(src); sessions[src] = s; s.answer(p.optString("sdp"))
             }
-            "CANDIDATE" -> { val p = m.optJSONObject("payload")?.optJSONObject("c") ?: return; sessions[m.optString("src")]?.addIce(p) }
-            "LEAVE", "EXPIRE" -> sessions[m.optString("src")]?.close("remote")
+            "CANDIDATE" -> { val c = p.optJSONObject("c") ?: return; sessions[src]?.addIce(c) }
+            "LEAVE" -> sessions[src]?.close("remote")
         }
     }
 
@@ -274,6 +360,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
             }) ?: run { close("error"); return }
             pc!!.setRemoteDescription(object : SdpObserver by sdpNoop {
                 override fun onSetSuccess() {
+                    exec.execute { remoteSet = true; val q = iceQ.toList(); iceQ.clear(); for (c in q) addIce(c) }
                     pc?.createAnswer(object : SdpObserver by sdpNoop {
                         override fun onCreateSuccess(d: SessionDescription?) {
                             d ?: return
@@ -288,7 +375,12 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
             authTimer = exec.schedule({ if (level == 0) close("timeout") }, 120, TimeUnit.SECONDS)
         }
 
-        fun addIce(c: JSONObject) { pc?.addIceCandidate(IceCandidate(c.optString("sdpMid"), c.optInt("sdpMLineIndex"), c.optString("candidate"))) }
+        private var remoteSet = false
+        private val iceQ = ArrayList<JSONObject>()
+        fun addIce(c: JSONObject) {
+            if (!remoteSet) { iceQ.add(c); return }
+            pc?.addIceCandidate(IceCandidate(c.optString("sdpMid"), c.optInt("sdpMLineIndex"), c.optString("candidate")))
+        }
 
         private fun bind(ch: DataChannel) {
             dc = ch
