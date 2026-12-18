@@ -142,8 +142,23 @@ function privacy(on) {
 
 /* ---------------- pasek sesji (widzi go tylko osoba przy komputerze) ---------------- */
 let barTexts = {};
+let barHideTimer = null, barPrivacy = false, barShownAt = 0, barHidden = false;
+/* pasek chowa się u góry ekranu i wysuwa po najechaniu kursorem na górną krawędź (gdy ekran zasłonięty – zawsze widoczny) */
+function barAutoHide() {
+  if (barHideTimer) return;
+  barHideTimer = setInterval(() => {
+    if (!bar || bar.isDestroyed()) { clearInterval(barHideTimer); barHideTimer = null; return; }
+    const pd = screen.getPrimaryDisplay().workArea, b = bar.getBounds(), p = screen.getCursorScreenPoint();
+    const overX = p.x >= b.x - 20 && p.x <= b.x + b.width + 20;
+    const hot = overX && p.y <= pd.y + (barHidden ? 3 : b.height + 6);
+    const keep = barPrivacy || Date.now() - barShownAt < 4000 || hot;
+    if (keep && barHidden) { bar.setPosition(b.x, pd.y + 6); barHidden = false; }
+    else if (!keep && !barHidden) { bar.setPosition(b.x, pd.y - b.height + 10); barHidden = true; }
+  }, 120);
+}
 function sessionBar(st) {
-  if (!st) { if (bar && !bar.isDestroyed()) bar.destroy(); bar = null; return; }
+  if (!st) { if (barHideTimer) { clearInterval(barHideTimer); barHideTimer = null; } barHidden = false; if (bar && !bar.isDestroyed()) bar.destroy(); bar = null; return; }
+  barPrivacy = !!st.privacy;
   barTexts = st.t || barTexts;
   barTexts.hint = 'Ctrl+Alt+Shift+U';
   const pd = screen.getPrimaryDisplay().workArea, W = 560, H = 52;
@@ -157,6 +172,7 @@ function sessionBar(st) {
     bar.setAlwaysOnTop(true, 'screen-saver', 1);
     bar.loadFile(path.join(__dirname, 'bar.html'));
     bar.webContents.once('did-finish-load', () => bar && bar.webContents.send('state', st));
+    barShownAt = Date.now(); barHidden = false; barAutoHide();
     if (win && !win.isMinimized()) win.minimize(); /* pulpit widoczny dla osoby pomagającej */
   } else bar.webContents.send('state', st);
 }
