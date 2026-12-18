@@ -74,7 +74,17 @@
      Treść jest szyfrowana AES-GCM kluczem wyliczonym z ID udostępniającego, a wiadomość idzie przez kilka
      brokerów naraz (duplikaty są odrzucane) – gdy jeden nie działa, połączenie i tak dochodzi do skutku. */
   const TOPIC = (id) => 'pakerrd/v1/' + hex(sha256(utf8('topic|' + id))).slice(0, 32);
-  const keyCache = {};
+  const MAX_SIGNAL = 256 * 1024, MAX_BUFFER = 2 * MAX_SIGNAL, MAX_QUEUE = 64, MAX_ICE = 128;
+  const keyCache = Object.create(null);
+  function validSignal(m, now = Date.now()) {
+    return !!m && typeof m === 'object' && typeof m.i === 'string' && /^[0-9a-f]{16}$/.test(m.i)
+      && typeof m.src === 'string' && /^pakerrd-(?:[1-9]\d{8}|c[0-9a-f]{16})$/.test(m.src)
+      && Number.isSafeInteger(m.t) && Math.abs(now - m.t) <= 600000
+      && ['OFFER', 'ANSWER', 'CANDIDATE', 'LEAVE'].includes(m.type)
+      && m.payload && typeof m.payload === 'object' && !Array.isArray(m.payload)
+      && (!['OFFER', 'ANSWER'].includes(m.type) || (typeof m.payload.sdp === 'string' && m.payload.sdp.length > 0))
+      && (m.type !== 'CANDIDATE' || (m.payload.c && typeof m.payload.c === 'object' && !Array.isArray(m.payload.c)));
+  }
   function aesKey(id) { return keyCache[id] || (keyCache[id] = crypto.subtle.importKey('raw', sha256(utf8('key|' + id)), 'AES-GCM', false, ['encrypt', 'decrypt'])); }
   async function seal(id, text) { const iv = rnd(12); const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(id), utf8(text))); const o = new Uint8Array(12 + c.length); o.set(iv); o.set(c, 12); return o; }
   async function open_(id, u8) { const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.subarray(0, 12) }, await aesKey(id), u8.subarray(12)); return new TextDecoder().decode(p); }
@@ -88,31 +98,42 @@
       this.url = m ? m[1] + m[4] : url; this.user = m ? decodeURIComponent(m[2]) : ''; this.pass = m ? decodeURIComponent(m[3]) : ''; this.ready = false; this.closed = false; this.retry = 0; this.buf = new Uint8Array(0); }
     connect() {
       let ws; try { ws = new WebSocket(this.url, 'mqtt'); } catch (e) { this._later(); return; }
-      this.ws = ws; ws.binaryType = 'arraybuffer';
+      this.buf = new Uint8Array(0); this.ws = ws; ws.binaryType = 'arraybuffer';
       ws.onopen = () => ws.send(mqPkt(0x10, [...mqStr('MQTT'), 4, this.user ? 0xc2 : 2, 0, 60, ...mqStr('pk' + hex(rnd(8))), ...(this.user ? [...mqStr(this.user), ...mqStr(this.pass)] : [])]));
-      ws.onmessage = (ev) => { const u = new Uint8Array(ev.data), n = new Uint8Array(this.buf.length + u.length); n.set(this.buf); n.set(u, this.buf.length); this.buf = n; this._parse(); };
-      ws.onclose = () => { const was = this.ready; this.ready = false; clearInterval(this.ping); if (was) this.emit('down'); if (!this.closed) this._later(); };
+      ws.onmessage = (ev) => {
+        if (ws !== this.ws || this.closed) return;
+        if (!(ev.data instanceof ArrayBuffer) || ev.data.byteLength + this.buf.length > MAX_BUFFER) { this._reject(); return; }
+        const u = new Uint8Array(ev.data), n = new Uint8Array(this.buf.length + u.length); n.set(this.buf); n.set(u, this.buf.length); this.buf = n; this._parse();
+      };
+      ws.onclose = () => { if (ws !== this.ws) return; this.buf = new Uint8Array(0); const was = this.ready; this.ready = false; clearInterval(this.ping); if (was) this.emit('down'); if (!this.closed) this._later(); };
       ws.onerror = () => {};
     }
+    _reject() { this.buf = new Uint8Array(0); this.ws.close(); }
     _parse() {
       for (;;) {
         const b = this.buf; if (b.length < 2) return;
         let len = 0, mul = 1, i = 1;
-        for (;; i++) { if (i >= b.length) return; len += (b[i] & 127) * mul; mul *= 128; if (!(b[i] & 128)) break; if (i > 4) { this.ws.close(); return; } }
+        for (;; i++) { if (i >= b.length) return; len += (b[i] & 127) * mul; mul *= 128; if (!(b[i] & 128)) break; if (i >= 4) { this._reject(); return; } }
+        if (len > MAX_SIGNAL) { this._reject(); return; }
         const start = i + 1, end = start + len; if (b.length < end) return;
         const t = b[0] & 0xf0, body = b.subarray(start, end); this.buf = b.slice(end);
-        if (t === 0x20) { if (body[1] === 0) this.ws.send(mqPkt(0x82, [0, 1, ...mqStr(this.topic), 0])); else this.ws.close(); }
-        else if (t === 0x90) { this.ready = true; this.retry = 0; clearInterval(this.ping); this.ping = setInterval(() => { try { this.ws.send(new Uint8Array([0xc0, 0])); } catch (e) { /* nic */ } }, 30000); this.emit('ready'); }
-        else if (t === 0x30) { const tl = (body[0] << 8) | body[1]; let off = 2 + tl; if (b[0] & 6) off += 2; this.emit('data', body.slice(off)); }
+        if (t === 0x20) { if (body.length === 2 && body[1] === 0) this.ws.send(mqPkt(0x82, [0, 1, ...mqStr(this.topic), 0])); else this.ws.close(); }
+        else if (t === 0x90) { if (body.length !== 3 || body[0] !== 0 || body[1] !== 1 || body[2] !== 0) { this._reject(); return; } this.ready = true; this.retry = 0; clearInterval(this.ping); this.ping = setInterval(() => { try { this.ws.send(new Uint8Array([0xc0, 0])); } catch (e) { /* nic */ } }, 30000); this.emit('ready'); }
+        else if (t === 0x30) {
+          if (body.length < 2 || (b[0] & 6) !== 0) { this._reject(); return; }
+          const tl = (body[0] << 8) | body[1], off = 2 + tl;
+          if (!tl || off > body.length) { this._reject(); return; }
+          if (this.ready && new TextDecoder().decode(body.subarray(2, off)) === this.topic) this.emit('data', body.slice(off));
+        }
       }
     }
-    publish(topic, payload) { if (!this.ready) return false; try { this.ws.send(mqPkt(0x30, [...mqStr(topic), ...payload])); return true; } catch (e) { return false; } }
+    publish(topic, payload) { if (!this.ready || payload.length + utf8(topic).length + 2 > MAX_SIGNAL || this.ws.bufferedAmount > MAX_BUFFER) return false; try { this.ws.send(mqPkt(0x30, [...mqStr(topic), ...payload])); return true; } catch (e) { return false; } }
     _later() { clearTimeout(this.rt); const d = Math.min(30000, 1000 * Math.pow(2, this.retry++)); this.rt = setTimeout(() => { if (!this.closed) this.connect(); }, d); }
     close() { this.closed = true; clearInterval(this.ping); clearTimeout(this.rt); try { if (this.ws) { if (this.ws.readyState === 1) this.ws.send(new Uint8Array([0xe0, 0])); this.ws.close(); } } catch (e) { /* nic */ } }
   }
   class Signal extends Emitter {
     /* opts: { signal: 'wss://… wss://…', id: własne ID, keyId: ID udostępniającego (klucz szyfrowania) } */
-    constructor(opts) { super(); this.o = opts; this.open = false; this.seen = new Set(); this.conns = []; this.qIn = Promise.resolve(); this.qOut = Promise.resolve(); }
+    constructor(opts) { super(); this.o = opts; this.open = false; this.seen = new Set(); this.conns = []; this.qIn = Promise.resolve(); this.qOut = Promise.resolve(); this.pendingIn = 0; this.pendingOut = 0; this.closed = false; }
     connect() {
       const urls = String(this.o.signal || DEFAULTS.signal).split(/[\s,]+/).filter(Boolean);
       for (const u of urls) {
@@ -120,27 +141,41 @@
         c.queue = [];
         c.on('ready', () => { const q = c.queue.splice(0); for (const [t, b, at] of q) if (Date.now() - at < 30000) c.publish(t, b); if (!this.open) { this.open = true; this.emit('open'); } });
         c.on('down', () => { if (this.open && !this.conns.some((x) => x.ready)) { this.open = false; this.emit('down'); } });
-        c.on('data', (u8) => { this.qIn = this.qIn.then(() => this._in(u8)); });
+        c.on('data', (u8) => this._enqueue(u8));
         this.conns.push(c); c.connect();
       }
-      setTimeout(() => { if (!this.open) this.emit('retry'); }, 8000);
+      this.retryTimer = setTimeout(() => { if (!this.closed && !this.open) this.emit('retry'); }, 8000);
+    }
+    _enqueue(u8) {
+      if (this.closed || u8.length < 28 || u8.length > MAX_SIGNAL || this.pendingIn >= MAX_QUEUE) return false;
+      this.pendingIn++;
+      this.qIn = this.qIn.then(() => this._in(u8)).catch(() => {}).finally(() => { this.pendingIn--; });
+      return true;
     }
     async _in(u8) {
+      if (this.closed) return;
       let m; try { m = JSON.parse(await open_(this.o.keyId, u8)); } catch (e) { return; }
-      if (!m || !m.i || this.seen.has(m.i) || !m.src || m.src === this.o.id) return;
+      if (this.closed || !validSignal(m) || this.seen.has(m.i) || m.src === this.o.id) return;
       this.seen.add(m.i); if (this.seen.size > 2000) this.seen = new Set(Array.from(this.seen).slice(-500));
-      if (typeof m.t === 'number' && Math.abs(Date.now() - m.t) > 10 * 60000) return;
       this.emit('msg', m.src, m.type, m.payload || {});
     }
     send(dst, type, payload) {
+      if (this.closed || this.pendingOut >= MAX_QUEUE) return false;
       const text = JSON.stringify({ i: hex(rnd(8)), t: Date.now(), src: this.o.id, type, payload });
+      if (utf8(text).length > MAX_SIGNAL - 128) return false;
+      this.pendingOut++;
       this.qOut = this.qOut.then(async () => {
         const body = await seal(this.o.keyId, text), topic = TOPIC(dst);
-        for (const c of this.conns) if (!c.publish(topic, body)) c.queue.push([topic, body, Date.now()]);
-      }).catch(() => {});
+        if (this.closed) return;
+        for (const c of this.conns) if (!c.publish(topic, body)) {
+          c.queue = c.queue.filter(([, , at]) => Date.now() - at < 30000);
+          if (c.queue.length >= MAX_QUEUE) c.queue.shift();
+          c.queue.push([topic, body, Date.now()]);
+        }
+      }).catch(() => {}).finally(() => { this.pendingOut--; });
       return true;
     }
-    close() { for (const c of this.conns) c.close(); this.conns = []; this.open = false; }
+    close() { this.closed = true; clearTimeout(this.retryTimer); for (const c of this.conns) { c.queue = []; c.close(); } this.conns = []; this.open = false; }
   }
 
   /* ---------- wspólne: kanał danych z kolejką i plikami ---------- */
@@ -266,7 +301,7 @@
         if (this.sessions.size >= 3) { this.sig.send(src, 'LEAVE', { reason: 'busy' }); return; }
         s = new HostSession(this, src); this.sessions.set(src, s);
         s.on('closed', () => { if (this.sessions.get(src) === s) this.sessions.delete(src); this.emit('change'); });
-        await s.answer(p.sdp);
+        try { await s.answer(p.sdp); } catch (e) { s.close('error'); }
       } else if (type === 'CANDIDATE' && s && p.c) s.remoteIce(p.c);
       else if (type === 'LEAVE' && s) s.close('remote');
     }
@@ -274,7 +309,7 @@
   }
 
   class HostSession extends Peer {
-    async remoteIce(c) { if (!this.pc || !this.pc.remoteDescription) { (this._iceQ = this._iceQ || []).push(c); return; } try { await this.pc.addIceCandidate(c); } catch (e) { /* stary kandydat */ } }
+    async remoteIce(c) { if (!this.pc || !this.pc.remoteDescription) { this._iceQ = this._iceQ || []; if (this._iceQ.length < MAX_ICE) this._iceQ.push(c); return; } try { await this.pc.addIceCandidate(c); } catch (e) { /* stary kandydat */ } }
     constructor(host, src) {
       super(host.o); this.host = host; this.src = src; this.level = 0; this.nonce = hex(rnd(16)); this.peerName = ''; this.want = 1; this.stream = null; this.display = 0; this.privacy = false;
     }
@@ -423,7 +458,7 @@
           try { await this.pc.setRemoteDescription({ type: 'answer', sdp: p.sdp }); } catch (e) { this.close('error'); return; }
           for (const c of (this._iceQ || []).splice(0)) { try { await this.pc.addIceCandidate(c); } catch (e) { /* nic */ } }
         } else if (type === 'CANDIDATE' && p.c) {
-          if (!this.pc.remoteDescription) { (this._iceQ = this._iceQ || []).push(p.c); return; }
+          if (!this.pc.remoteDescription) { this._iceQ = this._iceQ || []; if (this._iceQ.length < MAX_ICE) this._iceQ.push(p.c); return; }
           try { await this.pc.addIceCandidate(p.c); } catch (e) { /* nic */ }
         }
         else if (type === 'LEAVE') this.close(p && p.reason === 'busy' ? 'busy' : 'remote');
@@ -469,5 +504,5 @@
     declineCall() { this.call = null; this.send({ t: 'call-no' }); this.emit('call', null); }
   }
 
-  return { DEFAULTS, LEVEL, PREFIX, Signal, TOPIC, seal, open_, Host, Controller, newPassword, newId, fmtId, normPw, sha256, hmac, proof, fingerprint, hex, utf8, b64, unb64 };
+  return { DEFAULTS, LEVEL, PREFIX, Signal, MqttConn, validSignal, TOPIC, seal, open_, Host, Controller, newPassword, newId, fmtId, normPw, sha256, hmac, proof, fingerprint, hex, utf8, b64, unb64 };
 });

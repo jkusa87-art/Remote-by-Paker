@@ -25,6 +25,7 @@ import java.security.SecureRandom
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -34,6 +35,10 @@ import javax.crypto.spec.SecretKeySpec
  * hasło sprawdzane wyzwaniem HMAC-SHA256 powiązanym z odciskami DTLS.
  */
 class HostCore(private val ctx: Context, private val events: (JSONObject) -> Unit) {
+    private val maxSignal = 256 * 1024
+    private val maxBuffer = 2 * maxSignal
+    private val maxQueue = 64
+    private val maxIce = 128
     private val exec = Executors.newSingleThreadScheduledExecutor()
     private val http = OkHttpClient.Builder().pingInterval(25, TimeUnit.SECONDS).build()
     private val rnd = SecureRandom()
@@ -181,6 +186,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
         private var retry = 0
         private var ping: ScheduledFuture<*>? = null
         private var buf = ByteArray(0)
+        private val pending = AtomicInteger(0)
         val queue = ArrayList<Triple<String, ByteArray, Long>>()
 
         fun connect() {
@@ -194,7 +200,18 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
                     val auth = if (user.isNotEmpty()) mqStr(user) + mqStr(pass) else ByteArray(0)
                     webSocket.send(ByteString.of(*mqPkt(0x10, mqStr("MQTT") + byteArrayOf(4, flags, 0, 60) + mqStr("pk" + hex(ByteArray(8).also { rnd.nextBytes(it) })) + auth)))
                 }
-                override fun onMessage(webSocket: WebSocket, bytes: ByteString) = exec.execute { if (webSocket === ws) { buf += bytes.toByteArray(); parse() } }
+                override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                    if (bytes.size > maxBuffer) { webSocket.cancel(); return }
+                    if (pending.incrementAndGet() > maxQueue) { pending.decrementAndGet(); webSocket.cancel(); return }
+                    exec.execute {
+                        try {
+                            if (webSocket === ws) {
+                                if (bytes.size + buf.size > maxBuffer) { buf = ByteArray(0); webSocket.cancel() }
+                                else { buf += bytes.toByteArray(); parse() }
+                            }
+                        } finally { pending.decrementAndGet() }
+                    }
+                }
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = exec.execute { if (webSocket === ws) down() }
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = exec.execute { if (webSocket === ws) down() }
             })
@@ -204,11 +221,13 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
                 val b = buf; if (b.size < 2) return
                 var len = 0; var mul = 1; var i = 1
                 while (true) { if (i >= b.size) return; val x = b[i].toInt() and 255; len += (x and 127) * mul; mul *= 128; if (x and 128 == 0) break; i++; if (i > 4) { ws?.cancel(); return } }
+                if (len > maxSignal) { ws?.cancel(); return }
                 val start = i + 1; val end = start + len; if (b.size < end) return
                 val t = b[0].toInt() and 0xf0; val body = b.copyOfRange(start, end); buf = b.copyOfRange(end, b.size)
                 when (t) {
-                    0x20 -> if (body.size > 1 && body[1].toInt() == 0) ws?.send(ByteString.of(*mqPkt(0x82, byteArrayOf(0, 1) + mqStr(topic(myId())) + byteArrayOf(0)))) else ws?.cancel()
+                    0x20 -> if (body.size == 2 && body[1].toInt() == 0) ws?.send(ByteString.of(*mqPkt(0x82, byteArrayOf(0, 1) + mqStr(topic(myId())) + byteArrayOf(0)))) else ws?.cancel()
                     0x90 -> {
+                        if (body.size != 3 || body[0].toInt() != 0 || body[1].toInt() != 1 || body[2].toInt() != 0) { ws?.cancel(); return }
                         ready = true; retry = 0
                         ping?.cancel(false); ping = exec.scheduleAtFixedRate({ ws?.send(ByteString.of(0xc0.toByte(), 0)) }, 30, 30, TimeUnit.SECONDS)
                         val now = System.currentTimeMillis()
@@ -217,20 +236,22 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
                         if (!online) { online = true; emitNet() }
                     }
                     0x30 -> {
+                        if (body.size < 2 || (b[0].toInt() and 6) != 0) { ws?.cancel(); return }
                         val tl = ((body[0].toInt() and 255) shl 8) or (body[1].toInt() and 255)
-                        var off = 2 + tl; if ((b[0].toInt() and 6) != 0) off += 2
-                        if (off <= body.size) onSignal(body.copyOfRange(off, body.size))
+                        val off = 2 + tl
+                        if (tl == 0 || off > body.size) { ws?.cancel(); return }
+                        if (ready && String(body, 2, tl, Charsets.UTF_8) == topic(myId())) onSignal(body.copyOfRange(off, body.size))
                     }
                 }
             }
         }
         fun publish(tp: String, data: ByteArray): Boolean {
             val w = ws ?: return false
-            if (!ready) return false
+            if (!ready || data.size + tp.toByteArray(Charsets.UTF_8).size + 2 > maxSignal || w.queueSize() > maxBuffer) return false
             return w.send(ByteString.of(*mqPkt(0x30, mqStr(tp) + data)))
         }
         private fun down() {
-            ready = false; ws = null; ping?.cancel(false)
+            ready = false; ws = null; buf = ByteArray(0); ping?.cancel(false)
             val any = brokers.any { it.ready }
             if (online != any) { online = any; emitNet() }
             later()
@@ -266,19 +287,32 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
 
     private fun sig(dst: String, type: String, payload: JSONObject) {
         val text = JSONObject().put("i", hex(ByteArray(8).also { rnd.nextBytes(it) })).put("t", System.currentTimeMillis()).put("src", myId()).put("type", type).put("payload", payload).toString()
+        if (text.toByteArray(Charsets.UTF_8).size > maxSignal - 128) return
         val body = try { seal(text) } catch (e: Exception) { return }
         val tp = topic(dst)
-        for (b in brokers) if (!b.publish(tp, body)) b.queue.add(Triple(tp, body, System.currentTimeMillis()))
+        for (b in brokers) if (!b.publish(tp, body)) {
+            val now = System.currentTimeMillis()
+            b.queue.removeAll { now - it.third >= 30000 }
+            if (b.queue.size >= maxQueue) b.queue.removeAt(0)
+            b.queue.add(Triple(tp, body, now))
+        }
     }
 
     private fun onSignal(data: ByteArray) {
+        if (data.size < 28 || data.size > maxSignal) return
         val text = unseal(data) ?: return
         val m = try { JSONObject(text) } catch (e: Exception) { return }
         val id = m.optString("i"); val src = m.optString("src")
-        if (id.isEmpty() || src.isEmpty() || src == myId() || !seen.add(id)) return
+        val at = m.optLong("t", 0)
+        val now = System.currentTimeMillis()
+        if (!id.matches(Regex("[0-9a-f]{16}")) || !src.matches(Regex("pakerrd-(?:[1-9][0-9]{8}|c[0-9a-f]{16})")) || src == myId() || at < now - 600000 || at > now + 600000) return
+        val p = m.optJSONObject("payload") ?: return
+        val type = m.optString("type")
+        if (type !in listOf("OFFER", "ANSWER", "CANDIDATE", "LEAVE")) return
+        if (type in listOf("OFFER", "ANSWER") && (p.opt("sdp") !is String || p.optString("sdp").isEmpty())) return
+        if (type == "CANDIDATE" && p.optJSONObject("c") == null) return
+        if (!seen.add(id)) return
         if (seen.size > 2000) { val iter = seen.iterator(); repeat(1500) { if (iter.hasNext()) { iter.next(); iter.remove() } } }
-        if (Math.abs(System.currentTimeMillis() - m.optLong("t", System.currentTimeMillis())) > 600_000) return
-        val p = m.optJSONObject("payload") ?: JSONObject()
         when (m.optString("type")) {
             "OFFER" -> {
                 if (!src.startsWith("pakerrd-")) return
@@ -384,7 +418,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
         private var remoteSet = false
         private val iceQ = ArrayList<JSONObject>()
         fun addIce(c: JSONObject) {
-            if (!remoteSet) { iceQ.add(c); return }
+            if (!remoteSet) { if (iceQ.size < maxIce) iceQ.add(c); return }
             pc?.addIceCandidate(IceCandidate(c.optString("sdpMid"), c.optInt("sdpMLineIndex"), c.optString("candidate")))
         }
 
