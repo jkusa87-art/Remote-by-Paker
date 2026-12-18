@@ -26,7 +26,7 @@
   /* ====================== ustawienia ====================== */
   const cfg = Object.assign({
     id: '', token: '', name: '', permPw: '', unattended: false, unattendedLevel: 2, allow: true,
-    signal: '', turnUrl: '', turnUser: '', turnPass: '', want: 2,
+    signal: '', turnUrl: '', turnUser: '', turnPass: '', want: 2, maxMin: 0,
   }, store.get('cfg', {}));
   if (!cfg.id) { cfg.id = R.newId(); cfg.token = R.hex(crypto.getRandomValues(new Uint8Array(8))); }
   if (!cfg.name) cfg.name = (desktop && window.paker.hostname) ? window.paker.hostname() : (android && window.PakerAndroid.deviceName ? window.PakerAndroid.deviceName() : '');
@@ -59,6 +59,7 @@
     chat: ic('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),
     file: ic('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/>'),
     pad: ic('<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11" r="1"/><circle cx="18.5" cy="14" r="1"/>'),
+    shot: ic('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
     kbd: ic('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
     screen: ic('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>'),
     eye: ic('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
@@ -130,6 +131,8 @@
       <span class="sp"></span>
       <select id="vDisp" hidden></select>
       <span id="vAnd" hidden><button class="ibtn" data-nav="back" title="${T('Wstecz')}">${IC.back}</button><button class="ibtn" data-nav="home" title="${T('Ekran główny')}">${IC.home}</button><button class="ibtn" data-nav="recents" title="${T('Ostatnie aplikacje')}">${IC.apps}</button></span>
+      <span class="vtime" id="vTime"></span>
+      <button class="ibtn" id="vShot" title="${T('Zrzut ekranu')}">${IC.shot}</button>
       <button class="ibtn" id="vPad" title="${T('Tryb pada: drążek i dwa przyciski myszy')}" hidden>${IC.pad}</button>
       <button class="ibtn" id="vKeys" title="${T('Klawisze specjalne')}">${IC.kbd}</button>
       <button class="ibtn" id="vClip" title="${T('Schowek')}">${IC.clip}</button>
@@ -370,11 +373,19 @@
         this.emit('change');
       });
       h.start();
+      this.limitT = setInterval(() => {
+        const now = Date.now();
+        for (const s of h.active()) {
+          if (!s._t0) s._t0 = now;
+          if (this.paused && !s._pz && s.level) { s.send({ t: 'paused', on: true }); s._pz = true; }
+          if (cfg.maxMin > 0 && now - s._t0 > cfg.maxMin * 60000) { s.send({ t: 'info', k: 'time-limit' }); s.close('local'); }
+        }
+      }, 5000);
       if (desktop && P.clipRead) this.clipT = setInterval(() => {
         const t = P.clipRead(); if (!t || t === this.clipLast) return; this.clipLast = t;
         for (const s of h.active()) if (s.level >= 2 && !s.guarded) s.send({ t: 'clip', s: t.slice(0, 100000) });
       }, 1200);
-      if (desktop && P.onBar && !this._barWired) { this._barWired = true; P.onBar((a) => { if (a === 'disconnect') this.disconnectAll(); if (a === 'unblank') this.privacy(false); }); }
+      if (desktop && P.onBar && !this._barWired) { this._barWired = true; P.onBar((a) => { if (a === 'disconnect') this.disconnectAll(); if (a === 'unblank') this.privacy(false); if (a === 'pause') this.pauseCtl(!this.paused); }); }
       if (desktop && P.onForeground && !this._fgWired) { this._fgWired = true; P.onForeground((title) => this.checkGuard(title)); }
     }
     checkGuard(title) {
@@ -390,7 +401,7 @@
         if (!guardOpen) guardWarn(hit, () => { this.guardAllowed = hit; this.guardOn = false; if (this.h) for (const s of this.h.active()) s.setGuard(false); }, () => this.disconnectAll());
       } else if (guardOpen && modal.close) modal.close('ok');
     }
-    stop() { if (this.h) this.h.stop(); this.h = null; clearInterval(this.clipT); this.privacy(false); this.emit('net', 'stop'); this.emit('change'); }
+    stop() { if (this.h) this.h.stop(); this.h = null; clearInterval(this.clipT); clearInterval(this.limitT); this.paused = false; this.privacy(false); this.emit('net', 'stop'); this.emit('change'); }
     passwords() { /* hasła czytane przy każdej próbie */ }
     sessions() { return this.h ? this.h.active().map((s) => ({ sid: s.src, name: s.peerName, os: s.peerOs, level: s.level })) : []; }
     get(sid) { return this.h && this.h.sessions.get(sid); }
@@ -400,6 +411,11 @@
     disconnectAll() { if (this.h) for (const s of this.h.active()) s.close('local'); }
     chat(sid, txt) { const s = this.get(sid); if (s) s.send({ t: 'chat', s: txt }); }
     sendFile(sid, f, prog) { const s = this.get(sid); return s ? s.sendFile(f.name, f.bytes, prog) : null; }
+    pauseCtl(on) {
+      this.paused = !!on;
+      if (this.h) for (const s of this.h.sessions.values()) if (s.level) { s.send({ t: 'paused', on: this.paused }); s._pz = this.paused; }
+      this.emit('change');
+    }
     privacy(on) {
       if (!this.h) on = false;
       if (desktop && window.paker.privacy) window.paker.privacy(!!on);
@@ -409,7 +425,7 @@
     async handle(m, s) {
       const P = window.paker, L = s.level;
       if (s.guarded && m.t !== 'programs') return;
-      if (m.t === 'in') { if (L >= 2 && maxLevel >= 2 && desktop) P.input(m); return; }
+      if (m.t === 'in') { if (L >= 2 && maxLevel >= 2 && desktop && !this.paused) P.input(m); return; }
       if (m.t === 'clip') { if (L >= 2 && desktop) { this.clipLast = String(m.s || ''); P.clipWrite(this.clipLast); } return; }
       if (L < 3 || !desktop) return;
       if (m.t === 'privacy') { if (m.on && this.guardOn) { s.send({ t: 'privacy', on: false }); return; } this.privacy(!!m.on); return; }
@@ -471,17 +487,18 @@
     const box = $('#sessions'); const list = backend ? backend.sessions() : [];
     if (desktop && window.paker.sessionBar) {
       const priv = backend && backend.h && Array.from(backend.h.sessions.values()).some((s) => s.privacy);
-      window.paker.sessionBar(list.length ? { names: list.map((s) => s.name || '?').join(', '), level: LVL[Math.max(...list.map((s) => s.level))], privacy: !!priv, t: { disconnect: T('Rozłącz'), unblank: T('Odsłoń ekran'), connected: T('Połączono:'), blanked: T('Osoba pomagająca zasłoniła Twój ekran.') } } : null);
+      window.paker.sessionBar(list.length ? { names: list.map((s) => s.name || '?').join(', '), level: LVL[Math.max(...list.map((s) => s.level))], privacy: !!priv, paused: !!(backend && backend.paused), t: { pause: T('Wstrzymaj sterowanie'), resume: T('Wznów sterowanie'), disconnect: T('Rozłącz'), unblank: T('Odsłoń ekran'), connected: T('Połączono:'), blanked: T('Osoba pomagająca zasłoniła Twój ekran.') } } : null);
     }
     if (!list.length) { box.innerHTML = ''; return; }
     box.innerHTML = `<h3>${T('Aktywne połączenia')}</h3>` + list.map((s) => `<div class="sess" data-sid="${esc(s.sid)}">
       <div class="srow"><b>${esc(s.name || T('(bez nazwy)'))}</b><span class="muted">${esc(OS_NAME[s.os] || s.os || '')}</span><span class="sp"></span>
       <select class="slv" aria-label="${T('Poziom dostępu')}">${[1, 2, 3].filter((l) => l <= maxLevel).map((l) => `<option value="${l}"${l === s.level ? ' selected' : ''}>${LVL[l]}</option>`).join('')}</select></div>
-      <div class="srow"><button class="btn sm" data-a="chat">${IC.chat} ${T('Czat')}</button><button class="btn sm" data-a="file">${IC.file} ${T('Wyślij plik')}</button><button class="btn sm" data-a="call" title="${T('Rozmowa głosowa')}">${IC.phone}</button>${android ? '' : `<button class="btn sm" data-a="vcall" title="${T('Rozmowa wideo')}">${IC.video}</button>`}<span class="sp"></span><button class="btn sm danger" data-a="end">${T('Rozłącz')}</button></div></div>`).join('');
+      <div class="srow"><button class="btn sm" data-a="chat">${IC.chat} ${T('Czat')}</button><button class="btn sm" data-a="file">${IC.file} ${T('Wyślij plik')}</button><button class="btn sm" data-a="call" title="${T('Rozmowa głosowa')}">${IC.phone}</button>${android ? '' : `<button class="btn sm" data-a="vcall" title="${T('Rozmowa wideo')}">${IC.video}</button>`}<button class="btn sm" data-a="pause">${backend && backend.paused ? T('Wznów sterowanie') : T('Wstrzymaj sterowanie')}</button><span class="sp"></span><button class="btn sm danger" data-a="end">${T('Rozłącz')}</button></div></div>`).join('');
     $$('.sess', box).forEach((el) => {
       const sid = el.dataset.sid;
       $('.slv', el).onchange = (e) => backend.setLevel(sid, Number(e.target.value));
       $('[data-a=end]', el).onclick = () => backend.disconnect(sid);
+      const pz = $('[data-a=pause]', el); if (pz) { if (!backend.pauseCtl) pz.hidden = true; else pz.onclick = () => backend.pauseCtl(!backend.paused); }
       $('[data-a=chat]', el).onclick = () => openChat(sid, (txt) => backend.chat(sid, txt));
       $('[data-a=call]', el).onclick = () => { const p = backend.peer(sid); if (p) startCall(p, nameOf(sid), false); };
       const vc = $('[data-a=vcall]', el); if (vc) vc.onclick = () => { const p = backend.peer(sid); if (p) startCall(p, nameOf(sid), true); };
@@ -682,10 +699,11 @@
       else if (m.t === 'clip') { const s = String(m.s || ''); if (desktop) window.paker.clipWrite(s); else if (android && window.PakerAndroid.copy) window.PakerAndroid.copy(s); else navigator.clipboard && navigator.clipboard.writeText(s).catch(() => {}); c.lastClip = s; toast(T('Schowek z drugiego urządzenia jest gotowy do wklejenia.')); }
       else if (m.t === 'privacy') { c.privacy = !!m.on; toolbar(); toast(m.on ? T('Ekran drugiej osoby jest zasłonięty.') : T('Ekran drugiej osoby jest odsłonięty.')); }
       else if (m.t === 'display') { $('#vDisp').value = String(m.i); }
+      else if (m.t === 'paused') { c.paused = !!m.on; toolbar(); syncPad(); toast(m.on ? T('Druga osoba wstrzymała sterowanie.') : T('Sterowanie wznowione.'), 4000); }
       else if (m.t === 'programs') showPrograms(m.list || []);
       else if (m.t === 'file-refused') toast(T('Druga strona nie przyjmuje plików przy tym poziomie dostępu.'));
       else if (m.t === 'info') {
-        const k = { 'uninstall-started': T('Uruchomiono odinstalowanie. Jeśli pojawi się okno systemu z pytaniem o zgodę, musi je potwierdzić osoba przy tamtym komputerze.'), 'uninstall-failed': T('Nie udało się uruchomić odinstalowania.'), 'action-ok': T('Gotowe.'), 'action-failed': T('Nie udało się.'), nomedia: T('Druga strona nie udostępniła obrazu.'), ended: T('Udostępnianie obrazu zostało zatrzymane.'), 'noaccess': T('Na tamtym urządzeniu nie włączono usługi ułatwień dostępu – możesz tylko oglądać.') }[m.k];
+        const k = { 'time-limit': T('Połączenie zakończone: upłynął limit czasu sesji.'), 'uninstall-started': T('Uruchomiono odinstalowanie. Jeśli pojawi się okno systemu z pytaniem o zgodę, musi je potwierdzić osoba przy tamtym komputerze.'), 'uninstall-failed': T('Nie udało się uruchomić odinstalowania.'), 'action-ok': T('Gotowe.'), 'action-failed': T('Nie udało się.'), nomedia: T('Druga strona nie udostępniła obrazu.'), ended: T('Udostępnianie obrazu zostało zatrzymane.'), 'noaccess': T('Na tamtym urządzeniu nie włączono usługi ułatwień dostępu – możesz tylko oglądać.') }[m.k];
         if (k) toast(k, 6000);
       }
     });
@@ -704,7 +722,7 @@
   function toolbar() {
     const c = C; if (!c) return;
     const caps = c.caps || {}, L = c.level || 0, isAnd = /android/.test(c.peerOs || '');
-    $('#vLevel').textContent = L ? LVL[L] : '';
+    $('#vLevel').textContent = L ? LVL[L] + (c.paused ? ' · ' + T('sterowanie wstrzymane') : '') : '';
     $('#vAnd').hidden = !(L >= 2 && isAnd && caps.control);
     $('#vKeys').hidden = !(L >= 2 && caps.control);
     $('#vPad').hidden = !(L >= 2 && caps.control && touchDev);
@@ -806,7 +824,7 @@
     if (fit) { const s = Math.min(r.width / vw, r.height / vh); w = vw * s; h = vh * s; ox += (r.width - w) / 2; oy += (r.height - h) / 2; }
     return { x: Math.min(1, Math.max(0, (ev.clientX - ox) / w)), y: Math.min(1, Math.max(0, (ev.clientY - oy) / h)) };
   }
-  const canCtl = () => C && C.level >= 2 && C.caps && C.caps.control && !C.guarded;
+  const canCtl = () => C && C.level >= 2 && C.caps && C.caps.control && !C.guarded && !C.paused;
   const send = (m) => { if (canCtl()) C.send(Object.assign({ t: 'in' }, m)); };
   function flushMove() { if (pendingMove) { send(pendingMove); pendingMove = null; } lastMove = performance.now(); }
   const BTN = { 0: 'left', 1: 'middle', 2: 'right' };
@@ -877,6 +895,34 @@
     return false;
   }
 
+
+  /* zrzut ekranu, czas sesji i statystyki połączenia */
+  $('#vShot').onclick = () => {
+    try {
+      const cv = document.createElement('canvas'); cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+      if (!cv.width) { toast(T('Brak obrazu do zapisania.')); return; }
+      cv.getContext('2d').drawImage(vid, 0, 0);
+      cv.toBlob((b) => { const u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = 'zrzut-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.png'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast(T('Zrzut ekranu zapisany.')); }, 'image/png');
+    } catch (e) { toast(T('Brak obrazu do zapisania.')); }
+  };
+  let sessT0 = 0, statT = null, lastIn = null;
+  const fmtT = (ms) => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  setInterval(() => {
+    const el = $('#vTime'); if (!el) return;
+    if (!C) { sessT0 = 0; lastIn = null; el.textContent = ''; return; }
+    if (!sessT0) sessT0 = Date.now();
+    el.textContent = fmtT(Date.now() - sessT0) + (el.dataset.st ? ' · ' + el.dataset.st : '');
+  }, 1000);
+  setInterval(async () => {
+    const el = $('#vTime'); if (!C || !C.pc || !el) return;
+    try {
+      const rep = await C.pc.getStats(); let fps = 0, rtt = 0, bytes = 0;
+      rep.forEach((r) => { if (r.type === 'inbound-rtp' && r.kind === 'video') { fps = Math.round(r.framesPerSecond || 0); bytes = r.bytesReceived || 0; } if (r.type === 'candidate-pair' && r.nominated && r.currentRoundTripTime) rtt = Math.round(r.currentRoundTripTime * 1000); });
+      const now = performance.now(); let kb = 0; if (lastIn && now > lastIn.t) kb = Math.round((bytes - lastIn.b) * 8 / (now - lastIn.t)); lastIn = { b: bytes, t: now };
+      el.dataset.st = [fps ? fps + ' fps' : '', rtt ? rtt + ' ms' : '', kb > 0 ? (kb > 1000 ? (kb / 1000).toFixed(1) + ' Mb/s' : kb + ' kb/s') : ''].filter(Boolean).join(' · ');
+    } catch (e) { /* nic */ }
+  }, 2000);
+
   /* tryb pada (telefon): drążek po lewej steruje kursorem, po prawej dwa przyciski myszy (L, P) */
   const touchDev = !isTv && !desktop && (navigator.maxTouchPoints || 0) > 0;
   let padPref = true; try { padPref = localStorage.getItem('padMode') !== '0'; } catch (e) {}
@@ -918,6 +964,7 @@
       <label class="fl">${T('Stałe hasło (opcjonalne)')}<input id="sPerm" type="password" autocomplete="new-password" placeholder="${T('puste = tylko hasło jednorazowe')}" value="${esc(cfg.permPw)}"></label>
       <label class="chk"><input type="checkbox" id="sUn"${cfg.unattended ? ' checked' : ''}> <span>${T('Dostęp bez potwierdzania, gdy ktoś poda stałe hasło')}</span></label>
       <label class="fl" id="sUnLvRow">${T('Poziom dostępu bez potwierdzania')}<select id="sUnLv">${[1, 2, 3].filter((l) => l <= maxLevel).map((l) => `<option value="${l}"${l === cfg.unattendedLevel ? ' selected' : ''}>${LVL[l]}</option>`).join('')}</select></label>
+      <label class="fl">${T('Limit czasu sesji')}<select id="sMax">${[0, 15, 30, 60, 120].map((m) => `<option value="${m}"${m === (cfg.maxMin || 0) ? ' selected' : ''}>${m ? T('{n} min', { n: m }) : T('bez limitu')}</option>`).join('')}</select></label>
       <small class="muted">${T('Przydatne dla własnego komputera lub telewizora. Stałe hasło powinno mieć co najmniej 8 znaków.')}</small>
       ${desktop && window.paker.platform() === 'win32' ? `<label class="chk"><input type="checkbox" id="sLogin"${window.paker.loginItem() ? ' checked' : ''}> <span>${T('Uruchamiaj razem z Windows (w tle)')}</span></label>` : ''}
       <details><summary>${T('Zaawansowane: własny serwer')}</summary>
@@ -934,7 +981,7 @@
         const perm = $('#sPerm', d).value;
         if (perm && perm.length < 8) { toast(T('Stałe hasło musi mieć co najmniej 8 znaków.')); return; }
         const restart = $('#sSig', d).value.trim() !== cfg.signal || $('#sTurn', d).value.trim() !== cfg.turnUrl;
-        Object.assign(cfg, { name: $('#sName', d).value.trim(), permPw: perm, unattended: $('#sUn', d).checked && !!perm, unattendedLevel: Number($('#sUnLv', d).value), signal: $('#sSig', d).value.trim(), turnUrl: $('#sTurn', d).value.trim(), turnUser: $('#sTu', d).value, turnPass: $('#sTp', d).value });
+        Object.assign(cfg, { name: $('#sName', d).value.trim(), permPw: perm, unattended: $('#sUn', d).checked && !!perm, unattendedLevel: Number($('#sUnLv', d).value), maxMin: Number($('#sMax', d).value) || 0, signal: $('#sSig', d).value.trim(), turnUrl: $('#sTurn', d).value.trim(), turnUser: $('#sTu', d).value, turnPass: $('#sTp', d).value });
         if ($('#sLogin', d)) window.paker.loginItem($('#sLogin', d).checked);
         saveCfg(); close(null); toast(T('Zapisano'));
         if (backend && backend.passwords) backend.passwords();
