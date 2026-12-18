@@ -171,7 +171,11 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
         h.write(body); return h.toByteArray()
     }
 
-    inner class Broker(private val url: String) {
+    inner class Broker(rawUrl: String) {
+        private val cred = Regex("^(wss?://)([^:@/]+):([^@/]*)@(.*)$").find(rawUrl)
+        private val url = if (cred != null) cred.groupValues[1] + cred.groupValues[4] else rawUrl
+        private val user = cred?.groupValues?.get(2) ?: ""
+        private val pass = cred?.groupValues?.get(3) ?: ""
         var ws: WebSocket? = null
         var ready = false
         private var retry = 0
@@ -186,7 +190,9 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
             ws = http.newWebSocket(req, object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) = exec.execute {
                     if (webSocket !== ws) return@execute
-                    webSocket.send(ByteString.of(*mqPkt(0x10, mqStr("MQTT") + byteArrayOf(4, 2, 0, 60) + mqStr("pk" + hex(ByteArray(8).also { rnd.nextBytes(it) })))))
+                    val flags: Byte = if (user.isNotEmpty()) 0xc2.toByte() else 2
+                    val auth = if (user.isNotEmpty()) mqStr(user) + mqStr(pass) else ByteArray(0)
+                    webSocket.send(ByteString.of(*mqPkt(0x10, mqStr("MQTT") + byteArrayOf(4, flags, 0, 60) + mqStr("pk" + hex(ByteArray(8).also { rnd.nextBytes(it) })) + auth)))
                 }
                 override fun onMessage(webSocket: WebSocket, bytes: ByteString) = exec.execute { if (webSocket === ws) { buf += bytes.toByteArray(); parse() } }
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = exec.execute { if (webSocket === ws) down() }
@@ -251,9 +257,9 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
     private fun connect() {
         if (stopped) return
         for (b in brokers) b.close(); brokers.clear(); online = false
-        val list = conf.optString("signal").ifBlank { "wss://broker.emqx.io:8084/mqtt wss://broker.hivemq.com:8884/mqtt" }
+        val list = conf.optString("signal").ifBlank { DEFAULT_BROKERS }
             .split(Regex("[\\s,]+")).filter { it.startsWith("ws") && !it.contains("peerjs") }
-            .ifEmpty { listOf("wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt") }
+            .ifEmpty { DEFAULT_BROKERS.split(" ") }
         for (u in list) { val b = Broker(u); brokers.add(b); b.connect() }
         emitNet()
     }
@@ -571,6 +577,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
 
     /* ---------- pomocnicze ---------- */
     companion object {
+        const val DEFAULT_BROKERS = "wss://public:public@public.cloud.shiftr.io wss://broker.emqx.io:8084/mqtt wss://broker.hivemq.com:8884/mqtt"
         fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
         fun fingerprint(sdp: String?): String = Regex("a=fingerprint:\\S+\\s+([0-9A-Fa-f:]+)").find(sdp ?: "")?.groupValues?.get(1)?.uppercase() ?: ""
         fun proof(pw: String, nonce: String, fpH: String, fpC: String): String {

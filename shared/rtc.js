@@ -11,7 +11,7 @@
 
   const PREFIX = 'pakerrd-';
   const DEFAULTS = {
-    signal: 'wss://broker.emqx.io:8084/mqtt wss://broker.hivemq.com:8884/mqtt',
+    signal: 'wss://public:public@public.cloud.shiftr.io wss://broker.emqx.io:8084/mqtt wss://broker.hivemq.com:8884/mqtt',
     ice: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }],
   };
   const LEVEL = { VIEW: 1, CONTROL: 2, FULL: 3 };
@@ -82,11 +82,14 @@
   function mqStr(s) { const b = utf8(s); return [b.length >> 8, b.length & 255, ...b]; }
   function mqPkt(t, body) { const h = [t, ...mqLen(body.length)], o = new Uint8Array(h.length + body.length); o.set(h); o.set(body, h.length); return o; }
   class MqttConn extends Emitter {
-    constructor(url, topic) { super(); this.url = url; this.topic = topic; this.ready = false; this.closed = false; this.retry = 0; this.buf = new Uint8Array(0); }
+    constructor(url, topic) {
+      super(); this.topic = topic;
+      const m = /^(wss?:\/\/)([^:@/]+):([^@/]*)@(.*)$/.exec(url); /* użytkownik:hasło@ w adresie brokera */
+      this.url = m ? m[1] + m[4] : url; this.user = m ? decodeURIComponent(m[2]) : ''; this.pass = m ? decodeURIComponent(m[3]) : ''; this.ready = false; this.closed = false; this.retry = 0; this.buf = new Uint8Array(0); }
     connect() {
       let ws; try { ws = new WebSocket(this.url, 'mqtt'); } catch (e) { this._later(); return; }
       this.ws = ws; ws.binaryType = 'arraybuffer';
-      ws.onopen = () => ws.send(mqPkt(0x10, [...mqStr('MQTT'), 4, 2, 0, 60, ...mqStr('pk' + hex(rnd(8)))]));
+      ws.onopen = () => ws.send(mqPkt(0x10, [...mqStr('MQTT'), 4, this.user ? 0xc2 : 2, 0, 60, ...mqStr('pk' + hex(rnd(8))), ...(this.user ? [...mqStr(this.user), ...mqStr(this.pass)] : [])]));
       ws.onmessage = (ev) => { const u = new Uint8Array(ev.data), n = new Uint8Array(this.buf.length + u.length); n.set(this.buf); n.set(u, this.buf.length); this.buf = n; this._parse(); };
       ws.onclose = () => { const was = this.ready; this.ready = false; clearInterval(this.ping); if (was) this.emit('down'); if (!this.closed) this._later(); };
       ws.onerror = () => {};
