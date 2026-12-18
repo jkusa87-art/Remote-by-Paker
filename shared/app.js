@@ -761,6 +761,17 @@
   $('#vCallA').onclick = () => C && startCall(C, C.peerName, false);
   $('#vCallV').onclick = () => C && startCall(C, C.peerName, true);
   $('#vDisp').onchange = (e) => C && C.send({ t: 'display', i: Number(e.target.value) });
+  /* Ctrl+Alt+1…9 – przeskok na monitor drugiej osoby; Ctrl+Alt+0 – następny */
+  window.addEventListener('keydown', (e) => {
+    if (!C || $('#view').hidden || !e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey) return;
+    const n = (e.code || '').match(/^(?:Digit|Numpad)(\d)$/); if (!n) return;
+    const sel = $('#vDisp'); if (sel.hidden || !sel.options.length) return;
+    e.preventDefault(); e.stopPropagation();
+    const i = n[1] === '0' ? (sel.selectedIndex + 1) % sel.options.length : Number(n[1]) - 1;
+    if (i < 0 || i >= sel.options.length) return;
+    sel.selectedIndex = i; sel.dispatchEvent(new Event('change'));
+    toast(sel.options[i].textContent, 1800);
+  }, true);
   $('#vClose').onclick = () => { if (C) C.close('local'); };
   $('#vFit').onclick = () => { fit = !fit; wrap.classList.toggle('real', !fit); };
   function exitFull() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
@@ -904,6 +915,7 @@
     if (!C || $('#view').hidden || !$('#modal').hidden || document.activeElement === vin || (document.activeElement && document.activeElement.closest('#drawer'))) return;
     if (isTv && C.level >= 2 && tvKey(e, down)) return;
     if (!canCtl()) return;
+    if (e.ctrlKey && e.altKey && /^(Digit|Numpad)\d$/.test(e.code)) return;
     e.preventDefault(); e.stopPropagation();
     if (down) held.add(e.code); else held.delete(e.code);
     send({ e: down ? 'kd' : 'ku', code: e.code, key: e.key.length === 1 ? e.key : '' });
