@@ -30,6 +30,7 @@
   }, store.get('cfg', {}));
   if (!cfg.id) { cfg.id = R.newId(); cfg.token = R.hex(crypto.getRandomValues(new Uint8Array(8))); }
   if (!cfg.name) cfg.name = (desktop && window.paker.hostname) ? window.paker.hostname() : (android && window.PakerAndroid.deviceName ? window.PakerAndroid.deviceName() : '');
+  if (/peerjs/i.test(cfg.signal || '')) cfg.signal = ''; /* stary serwer MQTT już nie przekazuje wiadomości */
   const saveCfg = () => store.set('cfg', cfg);
   saveCfg();
   let otp = R.newPassword();
@@ -416,7 +417,7 @@
     constructor() { this.listeners = {}; this.list = []; this.pending = {}; }
     on(e, f) { (this.listeners[e] = this.listeners[e] || []).push(f); }
     emit(e, ...a) { (this.listeners[e] || []).forEach((f) => f(...a)); }
-    conf() { return JSON.stringify({ guardSites: G.SITES.map(G.fold), guardApps: G.APPS, signal: signalUrl(), key: R.DEFAULTS.key, ice: iceServers(), id: R.PREFIX + cfg.id, token: cfg.token, name: cfg.name, os: myOs, passwords: passwords(), unattended: cfg.unattended, unattendedLevel: cfg.unattendedLevel }); }
+    conf() { return JSON.stringify({ guardSites: G.SITES.map(G.fold), guardApps: G.APPS, signal: signalUrl(), ice: iceServers(), id: R.PREFIX + cfg.id, token: cfg.token, name: cfg.name, os: myOs, passwords: passwords(), unattended: cfg.unattended, unattendedLevel: cfg.unattendedLevel }); }
     start() {
       window.PakerHostEvent = (json) => {
         let ev; try { ev = JSON.parse(json); } catch (e) { return; }
@@ -884,7 +885,7 @@
       <small class="muted">${T('Przydatne dla własnego komputera lub telewizora. Stałe hasło powinno mieć co najmniej 8 znaków.')}</small>
       ${desktop && window.paker.platform() === 'win32' ? `<label class="chk"><input type="checkbox" id="sLogin"${window.paker.loginItem() ? ' checked' : ''}> <span>${T('Uruchamiaj razem z Windows (w tle)')}</span></label>` : ''}
       <details><summary>${T('Zaawansowane: własny serwer')}</summary>
-        <label class="fl">${T('Serwer sygnalizacji (zgodny z PeerJS)')}<input id="sSig" placeholder="${esc(R.DEFAULTS.signal)}" value="${esc(cfg.signal)}"></label>
+        <label class="fl">${T('Serwer sygnalizacji (zgodny z MQTT)')}<input id="sSig" placeholder="${esc(R.DEFAULTS.signal)}" value="${esc(cfg.signal)}"></label>
         <label class="fl">${T('Serwer TURN (gdy połączenie bezpośrednie się nie udaje)')}<input id="sTurn" placeholder="turn:host:3478" value="${esc(cfg.turnUrl)}"></label>
         <div class="row"><input id="sTu" placeholder="${T('Użytkownik')}" value="${esc(cfg.turnUser)}"><input id="sTp" type="password" placeholder="${T('Hasło')}" value="${esc(cfg.turnPass)}"></div>
         <div class="row"><button class="btn sm" id="sNewId" type="button">${T('Nadaj nowe ID')}</button></div>

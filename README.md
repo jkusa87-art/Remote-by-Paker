@@ -30,11 +30,11 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 **Języki (14):** polski, angielski, niemiecki, francuski, hiszpański, włoski, portugalski, niderlandzki, czeski, słowacki, ukraiński, rosyjski, turecki, chiński. Motyw: jak w systemie / jasny / ciemny.
 
 ## Bezpieczeństwo
-- Obraz i polecenia idą bezpośrednio między urządzeniami (WebRTC, szyfrowanie DTLS-SRTP). Serwer pośredniczący (domyślnie publiczny serwer PeerJS) tylko kojarzy urządzenia po ID.
+- Obraz i polecenia idą bezpośrednio między urządzeniami (WebRTC, szyfrowanie DTLS-SRTP). Serwer pośredniczący (domyślnie publiczne brokery MQTT (EMQX, HiveMQ)) tylko kojarzy urządzenia po ID.
 - Hasło nigdy nie jest wysyłane: sprawdza je wyzwanie HMAC-SHA256 powiązane z odciskami certyfikatów obu stron, więc serwer pośredniczący nie może się podszyć.
 - Każde połączenie wymaga zgody osoby przy urządzeniu (chyba że sama włączy dostęp bez potwierdzania ze stałym hasłem). Po złym haśle hasło jednorazowe zmienia się samo, a po wielu próbach połączenia są blokowane na 10 minut.
 - W oknie zgody jest ostrzeżenie: bank, policja ani urząd nie proszą o zdalny dostęp.
-- W ustawieniach można podać własny serwer sygnalizacji (zgodny z PeerJS) i serwer TURN.
+- W ustawieniach można podać własny serwer sygnalizacji (zgodny z MQTT) i serwer TURN.
 
 ## Ograniczenia
 - Windows: nie da się sterować oknami uruchomionymi jako administrator ani oknem zgody UAC (tak działa zabezpieczenie Windows) — takie okno musi potwierdzić osoba przy komputerze. Ctrl+Alt+Del nie jest przesyłane.

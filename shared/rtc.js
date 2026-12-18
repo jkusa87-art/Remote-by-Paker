@@ -11,8 +11,7 @@
 
   const PREFIX = 'pakerrd-';
   const DEFAULTS = {
-    signal: 'wss://0.peerjs.com:443/peerjs',
-    key: 'peerjs',
+    signal: 'wss://broker.emqx.io:8084/mqtt wss://broker.hivemq.com:8884/mqtt',
     ice: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }],
   };
   const LEVEL = { VIEW: 1, CONTROL: 2, FULL: 3 };
@@ -70,32 +69,75 @@
     emit(e, ...a) { for (const f of (this._h[e] || []).slice()) { try { f(...a); } catch (err) { console.error(err); } } }
   }
 
-  /* ---------- klient sygnalizacji (protokół serwera PeerJS) ---------- */
-  class Signal extends Emitter {
-    constructor(opts) { super(); this.o = opts; this.ws = null; this.open = false; this.closed = false; this.retry = 0; }
+  /* ---------- sygnalizacja przez publiczne brokery MQTT (WebSocket) ----------
+     Każde urządzenie słucha na temacie wyliczonym z jego ID (skrót SHA-256, więc ID nie widać w sieci).
+     Treść jest szyfrowana AES-GCM kluczem wyliczonym z ID udostępniającego, a wiadomość idzie przez kilka
+     brokerów naraz (duplikaty są odrzucane) – gdy jeden nie działa, połączenie i tak dochodzi do skutku. */
+  const TOPIC = (id) => 'pakerrd/v1/' + hex(sha256(utf8('topic|' + id))).slice(0, 32);
+  const keyCache = {};
+  function aesKey(id) { return keyCache[id] || (keyCache[id] = crypto.subtle.importKey('raw', sha256(utf8('key|' + id)), 'AES-GCM', false, ['encrypt', 'decrypt'])); }
+  async function seal(id, text) { const iv = rnd(12); const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(id), utf8(text))); const o = new Uint8Array(12 + c.length); o.set(iv); o.set(c, 12); return o; }
+  async function open_(id, u8) { const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.subarray(0, 12) }, await aesKey(id), u8.subarray(12)); return new TextDecoder().decode(p); }
+  function mqLen(n) { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 128; o.push(b); } while (n > 0); return o; }
+  function mqStr(s) { const b = utf8(s); return [b.length >> 8, b.length & 255, ...b]; }
+  function mqPkt(t, body) { const h = [t, ...mqLen(body.length)], o = new Uint8Array(h.length + body.length); o.set(h); o.set(body, h.length); return o; }
+  class MqttConn extends Emitter {
+    constructor(url, topic) { super(); this.url = url; this.topic = topic; this.ready = false; this.closed = false; this.retry = 0; this.buf = new Uint8Array(0); }
     connect() {
-      const o = this.o, url = o.signal + (o.signal.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(o.key) + '&id=' + encodeURIComponent(o.id) + '&token=' + encodeURIComponent(o.token) + '&version=1.5.4';
-      let ws;
-      try { ws = new WebSocket(url); } catch (e) { this._later(); return; }
-      this.ws = ws;
-      ws.onmessage = (ev) => {
-        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-        if (m.type === 'OPEN') { this.open = true; this.retry = 0; this.emit('open'); }
-        else if (m.type === 'ID-TAKEN') { this.emit('taken'); this.close(); }
-        else if (m.type === 'ERROR') this.emit('error', (m.payload && m.payload.msg) || 'error');
-        else if (m.type === 'EXPIRE') this.emit('expire', m.src);
-        else if (m.type === 'LEAVE') this.emit('leave', m.src);
-        else if (m.src && m.payload) this.emit('msg', m.src, m.type, m.payload);
-      };
-      ws.onclose = () => { const was = this.open; this.open = false; clearInterval(this.hb); if (was) this.emit('down'); if (!this.closed) this._later(); };
+      let ws; try { ws = new WebSocket(this.url, 'mqtt'); } catch (e) { this._later(); return; }
+      this.ws = ws; ws.binaryType = 'arraybuffer';
+      ws.onopen = () => ws.send(mqPkt(0x10, [...mqStr('MQTT'), 4, 2, 0, 60, ...mqStr('pk' + hex(rnd(8)))]));
+      ws.onmessage = (ev) => { const u = new Uint8Array(ev.data), n = new Uint8Array(this.buf.length + u.length); n.set(this.buf); n.set(u, this.buf.length); this.buf = n; this._parse(); };
+      ws.onclose = () => { const was = this.ready; this.ready = false; clearInterval(this.ping); if (was) this.emit('down'); if (!this.closed) this._later(); };
       ws.onerror = () => {};
-      clearInterval(this.hb);
-      this.hb = setInterval(() => this._raw({ type: 'HEARTBEAT' }), 20000);
     }
-    _later() { clearTimeout(this.rt); const d = Math.min(30000, 1000 * Math.pow(2, this.retry++)); this.rt = setTimeout(() => { if (!this.closed) this.connect(); }, d); this.emit('retry', d); }
-    _raw(m) { if (this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify(m)); return true; } return false; }
-    send(dst, type, payload) { return this._raw({ type, dst, payload }); }
-    close() { this.closed = true; clearInterval(this.hb); clearTimeout(this.rt); try { this.ws && this.ws.close(); } catch (e) { /* już zamknięte */ } }
+    _parse() {
+      for (;;) {
+        const b = this.buf; if (b.length < 2) return;
+        let len = 0, mul = 1, i = 1;
+        for (;; i++) { if (i >= b.length) return; len += (b[i] & 127) * mul; mul *= 128; if (!(b[i] & 128)) break; if (i > 4) { this.ws.close(); return; } }
+        const start = i + 1, end = start + len; if (b.length < end) return;
+        const t = b[0] & 0xf0, body = b.subarray(start, end); this.buf = b.slice(end);
+        if (t === 0x20) { if (body[1] === 0) this.ws.send(mqPkt(0x82, [0, 1, ...mqStr(this.topic), 0])); else this.ws.close(); }
+        else if (t === 0x90) { this.ready = true; this.retry = 0; clearInterval(this.ping); this.ping = setInterval(() => { try { this.ws.send(new Uint8Array([0xc0, 0])); } catch (e) { /* nic */ } }, 30000); this.emit('ready'); }
+        else if (t === 0x30) { const tl = (body[0] << 8) | body[1]; let off = 2 + tl; if (b[0] & 6) off += 2; this.emit('data', body.slice(off)); }
+      }
+    }
+    publish(topic, payload) { if (!this.ready) return false; try { this.ws.send(mqPkt(0x30, [...mqStr(topic), ...payload])); return true; } catch (e) { return false; } }
+    _later() { clearTimeout(this.rt); const d = Math.min(30000, 1000 * Math.pow(2, this.retry++)); this.rt = setTimeout(() => { if (!this.closed) this.connect(); }, d); }
+    close() { this.closed = true; clearInterval(this.ping); clearTimeout(this.rt); try { if (this.ws) { if (this.ws.readyState === 1) this.ws.send(new Uint8Array([0xe0, 0])); this.ws.close(); } } catch (e) { /* nic */ } }
+  }
+  class Signal extends Emitter {
+    /* opts: { signal: 'wss://… wss://…', id: własne ID, keyId: ID udostępniającego (klucz szyfrowania) } */
+    constructor(opts) { super(); this.o = opts; this.open = false; this.seen = new Set(); this.conns = []; this.qIn = Promise.resolve(); this.qOut = Promise.resolve(); }
+    connect() {
+      const urls = String(this.o.signal || DEFAULTS.signal).split(/[\s,]+/).filter(Boolean);
+      for (const u of urls) {
+        const c = new MqttConn(u, TOPIC(this.o.id));
+        c.queue = [];
+        c.on('ready', () => { const q = c.queue.splice(0); for (const [t, b, at] of q) if (Date.now() - at < 30000) c.publish(t, b); if (!this.open) { this.open = true; this.emit('open'); } });
+        c.on('down', () => { if (this.open && !this.conns.some((x) => x.ready)) { this.open = false; this.emit('down'); } });
+        c.on('data', (u8) => { this.qIn = this.qIn.then(() => this._in(u8)); });
+        this.conns.push(c); c.connect();
+      }
+      setTimeout(() => { if (!this.open) this.emit('retry'); }, 8000);
+    }
+    async _in(u8) {
+      let m; try { m = JSON.parse(await open_(this.o.keyId, u8)); } catch (e) { return; }
+      if (!m || !m.i || this.seen.has(m.i) || !m.src || m.src === this.o.id) return;
+      this.seen.add(m.i); if (this.seen.size > 2000) this.seen = new Set(Array.from(this.seen).slice(-500));
+      if (typeof m.t === 'number' && Math.abs(Date.now() - m.t) > 10 * 60000) return;
+      this.emit('msg', m.src, m.type, m.payload || {});
+    }
+    send(dst, type, payload) {
+      const text = JSON.stringify({ i: hex(rnd(8)), t: Date.now(), src: this.o.id, type, payload });
+      this.qOut = this.qOut.then(async () => {
+        const body = await seal(this.o.keyId, text), topic = TOPIC(dst);
+        for (const c of this.conns) if (!c.publish(topic, body)) c.queue.push([topic, body, Date.now()]);
+      }).catch(() => {});
+      return true;
+    }
+    close() { for (const c of this.conns) c.close(); this.conns = []; this.open = false; }
   }
 
   /* ---------- wspólne: kanał danych z kolejką i plikami ---------- */
@@ -202,7 +244,7 @@
     }
     start() {
       const o = this.o;
-      this.sig = new Signal({ signal: o.signal || DEFAULTS.signal, key: o.key || DEFAULTS.key, id: PREFIX + o.id, token: o.token });
+      this.sig = new Signal({ signal: o.signal || DEFAULTS.signal, id: PREFIX + o.id, keyId: PREFIX + o.id });
       this.sig.on('open', () => this.emit('online'));
       this.sig.on('down', () => this.emit('offline'));
       this.sig.on('retry', () => this.emit('offline'));
@@ -222,13 +264,14 @@
         s = new HostSession(this, src); this.sessions.set(src, s);
         s.on('closed', () => { if (this.sessions.get(src) === s) this.sessions.delete(src); this.emit('change'); });
         await s.answer(p.sdp);
-      } else if (type === 'CANDIDATE' && s && p.c) { try { await s.pc.addIceCandidate(p.c); } catch (e) { /* stary kandydat */ } }
+      } else if (type === 'CANDIDATE' && s && p.c) s.remoteIce(p.c);
       else if (type === 'LEAVE' && s) s.close('remote');
     }
     active() { return Array.from(this.sessions.values()).filter((s) => s.level > 0); }
   }
 
   class HostSession extends Peer {
+    async remoteIce(c) { if (!this.pc || !this.pc.remoteDescription) { (this._iceQ = this._iceQ || []).push(c); return; } try { await this.pc.addIceCandidate(c); } catch (e) { /* stary kandydat */ } }
     constructor(host, src) {
       super(host.o); this.host = host; this.src = src; this.level = 0; this.nonce = hex(rnd(16)); this.peerName = ''; this.want = 1; this.stream = null; this.display = 0; this.privacy = false;
     }
@@ -238,6 +281,7 @@
       pc.ondatachannel = (e) => { if (e.channel.label === 'ctl') this._bindDc(e.channel); };
       pc.ontrack = (e) => this._callTrack(e);
       await pc.setRemoteDescription({ type: 'offer', sdp });
+      for (const c of (this._iceQ || []).splice(0)) { try { await pc.addIceCandidate(c); } catch (e) { /* nic */ } }
       this.screenTx = pc.getTransceivers()[0];
       const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
       this.host.sig.send(this.src, 'ANSWER', { sdp: pc.localDescription.sdp });
@@ -350,9 +394,9 @@
     connect() {
       const o = this.o, dst = PREFIX + String(o.target).replace(/\D/g, '');
       this.dst = dst;
-      const sig = this.sig = new Signal({ signal: o.signal || DEFAULTS.signal, key: o.key || DEFAULTS.key, id: this.myId, token: hex(rnd(8)) });
+      const sig = this.sig = new Signal({ signal: o.signal || DEFAULTS.signal, id: this.myId, keyId: dst });
       this.emit('phase', 'signal');
-      const giveUp = setTimeout(() => { if (!this.dc || this.dc.readyState !== 'open') this.close(sig.open ? 'nopeer' : 'nosignal'); }, 30000);
+      const giveUp = setTimeout(() => { if (!this.dc || this.dc.readyState !== 'open') this.close(sig.open ? 'nopeer' : 'nosignal'); }, 25000);
       sig.on('open', async () => {
         if (this.pc) return;
         this.emit('phase', 'peer');
@@ -366,8 +410,14 @@
       });
       sig.on('msg', async (src, type, p) => {
         if (src !== dst || !this.pc) return;
-        if (type === 'ANSWER' && p.sdp) { try { await this.pc.setRemoteDescription({ type: 'answer', sdp: p.sdp }); } catch (e) { this.close('error'); } }
-        else if (type === 'CANDIDATE' && p.c) { try { await this.pc.addIceCandidate(p.c); } catch (e) { /* nic */ } }
+        if (type === 'ANSWER' && p.sdp) {
+          if (this.pc.remoteDescription) return;
+          try { await this.pc.setRemoteDescription({ type: 'answer', sdp: p.sdp }); } catch (e) { this.close('error'); return; }
+          for (const c of (this._iceQ || []).splice(0)) { try { await this.pc.addIceCandidate(c); } catch (e) { /* nic */ } }
+        } else if (type === 'CANDIDATE' && p.c) {
+          if (!this.pc.remoteDescription) { (this._iceQ = this._iceQ || []).push(p.c); return; }
+          try { await this.pc.addIceCandidate(p.c); } catch (e) { /* nic */ }
+        }
         else if (type === 'LEAVE') this.close(p && p.reason === 'busy' ? 'busy' : 'remote');
       });
       sig.on('expire', (src) => { if (src === dst) this.close('nopeer'); });
@@ -411,5 +461,5 @@
     declineCall() { this.call = null; this.send({ t: 'call-no' }); this.emit('call', null); }
   }
 
-  return { DEFAULTS, LEVEL, PREFIX, Signal, Host, Controller, newPassword, newId, fmtId, normPw, sha256, hmac, proof, fingerprint, hex, utf8, b64, unb64 };
+  return { DEFAULTS, LEVEL, PREFIX, Signal, TOPIC, seal, open_, Host, Controller, newPassword, newId, fmtId, normPw, sha256, hmac, proof, fingerprint, hex, utf8, b64, unb64 };
 });

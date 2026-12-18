@@ -2123,20 +2123,20 @@
 "Gelişmiş: kendi sunucunuz",
 "高级:自建服务器"
 ],
-"Serwer sygnalizacji (zgodny z PeerJS)": [
-"Signalling server (PeerJS compatible)",
-"Signalisierungsserver (PeerJS-kompatibel)",
-"Serveur de signalisation (compatible PeerJS)",
-"Servidor de señalización (compatible con PeerJS)",
-"Server di segnalazione (compatibile PeerJS)",
-"Servidor de sinalização (compatível com PeerJS)",
-"Signaleringsserver (PeerJS-compatibel)",
-"Signalizační server (kompatibilní s PeerJS)",
-"Signalizačný server (kompatibilný s PeerJS)",
-"Сервер сигналізації (сумісний з PeerJS)",
-"Сервер сигнализации (совместимый с PeerJS)",
-"Sinyal sunucusu (PeerJS uyumlu)",
-"信令服务器(兼容 PeerJS)"
+"Serwer sygnalizacji (zgodny z MQTT)": [
+"Signalling server (MQTT compatible)",
+"Signalisierungsserver (MQTT-kompatibel)",
+"Serveur de signalisation (compatible MQTT)",
+"Servidor de señalización (compatible con MQTT)",
+"Server di segnalazione (compatibile MQTT)",
+"Servidor de sinalização (compatível com MQTT)",
+"Signaleringsserver (MQTT-compatibel)",
+"Signalizační server (kompatibilní s MQTT)",
+"Signalizačný server (kompatibilný s MQTT)",
+"Сервер сигналізації (сумісний з MQTT)",
+"Сервер сигнализации (совместимый с MQTT)",
+"Sinyal sunucusu (MQTT uyumlu)",
+"信令服务器(兼容 MQTT)"
 ],
 "Serwer TURN (gdy połączenie bezpośrednie się nie udaje)": [
 "TURN server (when a direct connection fails)",
