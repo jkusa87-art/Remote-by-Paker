@@ -59,6 +59,7 @@
     chat: ic('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),
     file: ic('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/>'),
     pad: ic('<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11" r="1"/><circle cx="18.5" cy="14" r="1"/>'),
+    rec: ic('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'),
     shot: ic('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
     kbd: ic('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
     screen: ic('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>'),
@@ -132,6 +133,8 @@
       <select id="vDisp" hidden></select>
       <span id="vAnd" hidden><button class="ibtn" data-nav="back" title="${T('Wstecz')}">${IC.back}</button><button class="ibtn" data-nav="home" title="${T('Ekran główny')}">${IC.home}</button><button class="ibtn" data-nav="recents" title="${T('Ostatnie aplikacje')}">${IC.apps}</button></span>
       <span class="vtime" id="vTime"></span>
+      <select id="vQual" title="${T('Jakość obrazu')}" hidden><option value="high">${T('Jakość: wysoka')}</option><option value="med">${T('Jakość: średnia')}</option><option value="low">${T('Jakość: niska (szybciej)')}</option></select>
+      <button class="ibtn" id="vRec" title="${T('Nagrywaj sesję')}">${IC.rec}</button>
       <button class="ibtn" id="vShot" title="${T('Zrzut ekranu')}">${IC.shot}</button>
       <button class="ibtn" id="vPad" title="${T('Tryb pada: drążek i dwa przyciski myszy')}" hidden>${IC.pad}</button>
       <button class="ibtn" id="vKeys" title="${T('Klawisze specjalne')}">${IC.kbd}</button>
@@ -639,18 +642,30 @@
 
   let recentOpen = false;
   function renderRecent() {
-    const list = store.get('recent', []); const ul = $('#recent');
+    const list = store.get('recent', []).slice().sort((x, y) => (y.fav ? 1 : 0) - (x.fav ? 1 : 0)); const ul = $('#recent');
     const shown = recentOpen ? list : list.slice(0, 3);
-    ul.innerHTML = shown.length ? shown.map((r, i) => `<li><button class="rc" data-i="${i}"><b>${esc(r.name || R.fmtId(r.id))}</b><small>${esc(R.fmtId(r.id))}${r.os ? ' · ' + esc(OS_NAME[r.os] || r.os) : ''}</small></button><button class="ibtn sm" data-del="${i}" title="${T('Usuń z listy')}">${IC.x}</button></li>`).join('') : `<li class="empty muted">${T('Tu pojawią się urządzenia, z którymi się łączysz.')}</li>`;
+    ul.innerHTML = shown.length ? shown.map((r, i) => `<li><button class="rc" data-i="${i}"><b>${r.fav ? '★ ' : ''}${esc(r.alias || r.name || R.fmtId(r.id))}</b><small>${esc(R.fmtId(r.id))}${r.os ? ' · ' + esc(OS_NAME[r.os] || r.os) : ''}</small></button><button class="ibtn sm" data-fav="${i}" title="${T('Przypnij na górze')}">${r.fav ? '★' : '☆'}</button><button class="ibtn sm" data-ren="${i}" title="${T('Zmień nazwę')}">✎</button><button class="ibtn sm" data-del="${i}" title="${T('Usuń z listy')}">${IC.x}</button></li>`).join('') : `<li class="empty muted">${T('Tu pojawią się urządzenia, z którymi się łączysz.')}</li>`;
     const more = $('#recentMore'); more.hidden = list.length <= 3; more.textContent = recentOpen ? T('Pokaż mniej') : T('Pokaż więcej');
     $$('[data-i]', ul).forEach((b) => b.onclick = () => { const r = list[Number(b.dataset.i)]; $('#cId').value = R.fmtId(r.id); $('#cPw').value = ''; $('#cPw').focus(); });
-    $$('[data-del]', ul).forEach((b) => b.onclick = () => { list.splice(Number(b.dataset.del), 1); store.set('recent', list); renderRecent(); });
+    const save = () => store.set('recent', store.get('recent', []).map((x) => { const y = list.find((q) => q.id === x.id); return y || x; }));
+    $$('[data-fav]', ul).forEach((b) => b.onclick = () => { const r = shown[Number(b.dataset.fav)]; r.fav = !r.fav; save(); renderRecent(); });
+    $$('[data-ren]', ul).forEach((b) => b.onclick = async () => {
+      const r = shown[Number(b.dataset.ren)];
+      let nv = null;
+      const v = await modal(`<h3>${T('Zmień nazwę')}</h3><input id="rnIn" maxlength="40" value="${esc(r.alias || r.name || '')}" autofocus><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="1">OK</button></div>`, (d) => {
+        d.addEventListener('click', (e) => { if (e.target.closest('.pri')) nv = $('#rnIn', d).value.trim(); }, true);
+        $('#rnIn', d).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('.pri', d).click(); } };
+      });
+      if (v && nv !== null) { r.alias = nv || undefined; save(); renderRecent(); }
+    });
+    $$('[data-del]', ul).forEach((b) => b.onclick = () => { const r = shown[Number(b.dataset.del)]; store.set('recent', store.get('recent', []).filter((x) => x.id !== r.id)); renderRecent(); });
   }
   $('#recentMore').onclick = () => { recentOpen = !recentOpen; renderRecent(); };
   renderRecent();
   function remember(id, name, os) {
     const list = store.get('recent', []).filter((r) => r.id !== id);
-    list.unshift({ id, name, os, t: Date.now() }); store.set('recent', list.slice(0, 50)); renderRecent();
+    const prev = store.get('recent', []).find((r) => r.id === id) || {};
+    list.unshift({ id, name, os, t: Date.now(), alias: prev.alias, fav: prev.fav }); store.set('recent', list.slice(0, 50)); renderRecent();
   }
 
   $('#conForm').addEventListener('submit', (e) => {
@@ -725,6 +740,7 @@
     $('#vLevel').textContent = L ? LVL[L] + (c.paused ? ' · ' + T('sterowanie wstrzymane') : '') : '';
     $('#vAnd').hidden = !(L >= 2 && isAnd && caps.control);
     $('#vKeys').hidden = !(L >= 2 && caps.control);
+    $('#vQual').hidden = !(c.level >= 1);
     $('#vPad').hidden = !(L >= 2 && caps.control && touchDev);
     syncPad();
     $('#vClip').hidden = !(L >= 2 && caps.clipboard);
@@ -905,11 +921,23 @@
       cv.toBlob((b) => { const u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = 'zrzut-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.png'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast(T('Zrzut ekranu zapisany.')); }, 'image/png');
     } catch (e) { toast(T('Brak obrazu do zapisania.')); }
   };
+  $('#vQual').onchange = (e) => { if (C) C.send({ t: 'quality', q: e.target.value }); };
+  let rec = null;
+  function stopRec() { if (rec && rec.state !== 'inactive') rec.stop(); }
+  $('#vRec').onclick = () => {
+    if (rec && rec.state === 'recording') { stopRec(); return; }
+    const st = vid.srcObject; if (!st || typeof MediaRecorder === 'undefined') { toast(T('Brak obrazu do zapisania.')); return; }
+    const chunks = []; const mt = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
+    try { rec = new MediaRecorder(st, mt ? { mimeType: mt, videoBitsPerSecond: 3000000 } : {}); } catch (e) { toast(T('Brak obrazu do zapisania.')); return; }
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => { $('#vRec').classList.remove('on'); const b = new Blob(chunks, { type: 'video/webm' }), u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = 'sesja-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.webm'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 8000); toast(T('Nagranie zapisane.')); rec = null; };
+    rec.start(1000); $('#vRec').classList.add('on'); toast(T('Nagrywanie rozpoczęte.'));
+  };
   let sessT0 = 0, statT = null, lastIn = null;
   const fmtT = (ms) => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
   setInterval(() => {
     const el = $('#vTime'); if (!el) return;
-    if (!C) { sessT0 = 0; lastIn = null; el.textContent = ''; return; }
+    if (!C) { sessT0 = 0; lastIn = null; el.textContent = ''; stopRec(); return; }
     if (!sessT0) sessT0 = Date.now();
     el.textContent = fmtT(Date.now() - sessT0) + (el.dataset.st ? ' · ' + el.dataset.st : '');
   }, 1000);
