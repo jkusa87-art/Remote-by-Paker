@@ -325,6 +325,11 @@
       if (m.t === 'sdp' && m.answer) { try { await this.pc.setRemoteDescription({ type: 'answer', sdp: m.answer }); } catch (e) { console.error(e); } return; }
       if (m.t === 'ice' && m.c) { try { await this.pc.addIceCandidate(m.c); } catch (e) { /* nic */ } return; }
       if (m.t === 'display') { await this._startMedia(m.i | 0); return; }
+      if (m.t === 'quality') {
+        const tx = this.screenTx, snd = tx && tx.sender; const br = { low: 1200000, med: 3000000, high: 6000000 }[m.q] || 6000000;
+        if (snd) { try { const p = snd.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}]; p.encodings[0].maxBitrate = br; p.degradationPreference = m.q === 'low' ? 'maintain-framerate' : 'maintain-resolution'; await snd.setParameters(p); } catch (e) { /* nieobsługiwane */ } }
+        return;
+      }
       if (m.t === 'file-start' || m.t === 'file-chunk' || m.t === 'file-end') { this._file(m, this.level >= LEVEL.FULL); return; }
       if (m.t === 'chat') { this.emit('chat', String(m.s || '').slice(0, 4000)); return; }
       if (this._onCallMsg(m)) return;
