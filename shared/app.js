@@ -58,6 +58,7 @@
     gear: ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
     chat: ic('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),
     file: ic('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/>'),
+    pad: ic('<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11" r="1"/><circle cx="18.5" cy="14" r="1"/>'),
     kbd: ic('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
     screen: ic('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>'),
     eye: ic('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
@@ -129,6 +130,7 @@
       <span class="sp"></span>
       <select id="vDisp" hidden></select>
       <span id="vAnd" hidden><button class="ibtn" data-nav="back" title="${T('Wstecz')}">${IC.back}</button><button class="ibtn" data-nav="home" title="${T('Ekran główny')}">${IC.home}</button><button class="ibtn" data-nav="recents" title="${T('Ostatnie aplikacje')}">${IC.apps}</button></span>
+      <button class="ibtn" id="vPad" title="${T('Tryb pada: drążek i dwa przyciski myszy')}" hidden>${IC.pad}</button>
       <button class="ibtn" id="vKeys" title="${T('Klawisze specjalne')}">${IC.kbd}</button>
       <button class="ibtn" id="vClip" title="${T('Schowek')}">${IC.clip}</button>
       <button class="ibtn" id="vFile" title="${T('Wyślij plik')}">${IC.file}</button>
@@ -145,6 +147,10 @@
       <div class="vcur" id="vcur" hidden></div>
       <div class="vmsg" id="vmsg"></div>
       <div class="vguard" id="vguard" hidden>${IC.shield}<b>${T('Obraz i sterowanie są wstrzymane')}</b><span>${T('Druga osoba ma otwartą stronę lub aplikację finansową (bank, płatności, BLIK). Dla bezpieczeństwa nie widzisz jej ekranu, dopóki jej nie zamknie.')}</span></div>
+      <div class="vpad" id="vpad" hidden>
+        <div class="vstick" id="vstick"><i id="vknob"></i></div>
+        <div class="vpbtns"><button id="vpL" aria-label="LPM">L</button><button id="vpR" aria-label="PPM">R</button></div>
+      </div>
       <input id="vInput" class="vinput" autocomplete="off" autocapitalize="off" spellcheck="false" aria-hidden="true">
     </div>
     <aside class="drawer" id="drawer" hidden></aside>
@@ -701,6 +707,8 @@
     $('#vLevel').textContent = L ? LVL[L] : '';
     $('#vAnd').hidden = !(L >= 2 && isAnd && caps.control);
     $('#vKeys').hidden = !(L >= 2 && caps.control);
+    $('#vPad').hidden = !(L >= 2 && caps.control && touchDev);
+    syncPad();
     $('#vClip').hidden = !(L >= 2 && caps.clipboard);
     $('#vFile').hidden = !(L >= 3 && caps.files);
     $('#vPriv').hidden = !(L >= 3 && caps.privacy);
@@ -714,7 +722,7 @@
     const ds = c.displays || []; const sel = $('#vDisp');
     sel.hidden = ds.length < 2; sel.innerHTML = ds.map((d) => `<option value="${d.i}">${esc(d.name || T('Ekran {n}', { n: d.i + 1 }))}${d.w ? ' (' + d.w + '×' + d.h + ')' : ''}</option>`).join('');
     wrap.classList.toggle('ctl', L >= 2 && !!caps.control);
-    $('#vcur').hidden = !(isTv && L >= 2);
+    $('#vcur').hidden = !((isTv || padOn()) && L >= 2);
   }
   $('#vCallA').onclick = () => C && startCall(C, C.peerName, false);
   $('#vCallV').onclick = () => C && startCall(C, C.peerName, true);
@@ -818,14 +826,14 @@
   wrap.addEventListener('wheel', (e) => { if (!canCtl()) return; e.preventDefault(); const k = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 400 : 1; send({ e: 'wh', dx: Math.round(e.deltaX * k), dy: Math.round(e.deltaY * k) }); }, { passive: false });
   /* dotyk: stuknięcie = klik, przytrzymanie = prawy klik, przeciągnięcie = przeciągnij, dwa palce = przewijanie */
   wrap.addEventListener('touchstart', (e) => {
-    if (!canCtl()) return; touchMode = true; e.preventDefault();
+    if (!canCtl()) return; if (padOn() && e.touches.length !== 2) return; touchMode = true; e.preventDefault();
     if (e.touches.length === 2) { clearTimeout(lp); if (tStart && tStart.down) send({ e: 'mu', b: 'left', x: tStart.x, y: tStart.y }); tStart = null; twoY = (e.touches[0].clientY + e.touches[1].clientY) / 2; return; }
     const p = rel(e.touches[0]); tStart = { x: p.x, y: p.y, cx: e.touches[0].clientX, cy: e.touches[0].clientY, t: Date.now(), moved: false, down: false };
     send({ e: 'mm', x: p.x, y: p.y });
     lp = setTimeout(() => { if (tStart && !tStart.moved) { send({ e: 'md', b: 'right', x: p.x, y: p.y }); send({ e: 'mu', b: 'right', x: p.x, y: p.y }); tStart.done = true; if (navigator.vibrate) navigator.vibrate(20); } }, 600);
   }, { passive: false });
   wrap.addEventListener('touchmove', (e) => {
-    if (!canCtl()) return; e.preventDefault();
+    if (!canCtl()) return; if (padOn() && twoY == null) return; e.preventDefault();
     if (e.touches.length === 2 && twoY != null) { const y = (e.touches[0].clientY + e.touches[1].clientY) / 2; const dy = twoY - y; if (Math.abs(dy) > 8) { send({ e: 'wh', dx: 0, dy: Math.round(dy * 3) }); twoY = y; } return; }
     if (!tStart || tStart.done) return;
     const t = e.touches[0];
@@ -868,6 +876,34 @@
     if (e.key === 'GoBack' || e.key === 'BrowserBack') { e.preventDefault(); if (down) send({ e: 'nav', a: 'back' }); return true; }
     return false;
   }
+
+  /* tryb pada (telefon): drążek po lewej steruje kursorem, po prawej dwa przyciski myszy (L, P) */
+  const touchDev = !isTv && !desktop && (navigator.maxTouchPoints || 0) > 0;
+  let padPref = true; try { padPref = localStorage.getItem('padMode') !== '0'; } catch (e) {}
+  const padOn = () => touchDev && padPref && canCtl();
+  function syncPad() { const on = padOn(); $('#vpad').hidden = !on; $('#vcur').hidden = !on && !isTv; $('#vPad').classList.toggle('on', touchDev && padPref); if (on) drawCur(); }
+  $('#vPad').onclick = () => { padPref = !padPref; try { localStorage.setItem('padMode', padPref ? '1' : '0'); } catch (e) {} syncPad(); toast(padPref ? T('Tryb pada: drążek i dwa przyciski myszy') : '—'); };
+  (function () {
+    const base = $('#vstick'), knob = $('#vknob'); let id = null, dx = 0, dy = 0, raf = 0, last = 0;
+    const R = () => base.getBoundingClientRect().width / 2;
+    function upd(e) { const r = base.getBoundingClientRect(), m = R(); let x = e.clientX - (r.left + m), y = e.clientY - (r.top + m); const d = Math.hypot(x, y); if (d > m) { x = x / d * m; y = y / d * m; } dx = x / m; dy = y / m; knob.style.transform = `translate(${x}px,${y}px)`; }
+    function tick(t) {
+      raf = 0; if (id == null) return;
+      const dt = Math.min(0.05, (t - last) / 1000); last = t; const mag = Math.hypot(dx, dy);
+      if (mag > 0.08) { const k = Math.pow(mag, 1.6) * 0.9 * dt / mag; cur.x = Math.min(1, Math.max(0, cur.x + dx * k)); cur.y = Math.min(1, Math.max(0, cur.y + dy * k)); send({ e: 'mm', x: cur.x, y: cur.y }); drawCur(); }
+      raf = requestAnimationFrame(tick);
+    }
+    base.addEventListener('pointerdown', (e) => { if (id != null) return; id = e.pointerId; base.setPointerCapture(id); upd(e); last = performance.now(); if (!raf) raf = requestAnimationFrame(tick); e.preventDefault(); });
+    base.addEventListener('pointermove', (e) => { if (e.pointerId === id) upd(e); });
+    const end = (e) => { if (e.pointerId !== id) return; id = null; dx = dy = 0; knob.style.transform = ''; };
+    base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end);
+    [['#vpL', 'left'], ['#vpR', 'right']].forEach(([sel, b]) => {
+      const el = $(sel); let down = false;
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); down = true; el.classList.add('on'); send({ e: 'md', b, x: cur.x, y: cur.y }); if (navigator.vibrate) navigator.vibrate(10); });
+      const up = () => { if (!down) return; down = false; el.classList.remove('on'); send({ e: 'mu', b, x: cur.x, y: cur.y }); };
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+  })();
   function drawCur() {
     const r = vid.getBoundingClientRect(), vw = vid.videoWidth || 16, vh = vid.videoHeight || 9, s = Math.min(r.width / vw, r.height / vh);
     const w = vw * s, h = vh * s, ox = (r.width - w) / 2, oy = (r.height - h) / 2;

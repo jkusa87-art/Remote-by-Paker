@@ -145,3 +145,22 @@ body.inview{overflow:hidden}
 .dlg h3 svg{vertical-align:-3px;color:var(--warn)}
 .intro{position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center}
 .intro img{width:min(220px,50vw);height:auto}.intro h2{margin:6px 0 0}.intro .fl,.intro .btn{width:min(340px,90vw)}
+
+.vpad{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:0 22px calc(18px + env(safe-area-inset-bottom));pointer-events:none;z-index:4}
+.vpad[hidden]{display:none}
+.vstick{pointer-events:auto;touch-action:none;position:relative;width:132px;height:132px;border-radius:50%;background:rgba(20,28,45,.45);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(2px)}
+.vstick i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid rgba(255,255,255,.8)}
+.vpbtns{display:flex;gap:16px;pointer-events:auto}
+.vpbtns button{touch-action:none;width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(20,28,45,.5);color:#fff;font-size:22px;font-weight:700}
+.vpbtns button.on{background:var(--acc);color:#04101f;border-color:var(--acc)}
+@media(max-width:560px){
+  header{gap:8px;padding:8px 10px}
+  header .logo{width:30px;height:30px}
+  header .ttl{flex:1;min-width:0}
+  header h1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header small{display:none}
+  header .sp{display:none}
+  .langsel{max-width:120px;padding:6px 8px;font-size:13px}
+  .big{font-size:20px}
+  .kv label{width:92px;font-size:12px}
+}
