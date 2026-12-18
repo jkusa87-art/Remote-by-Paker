@@ -413,6 +413,21 @@
 "Son uygulamalar",
 "最近应用"
 ],
+"Tryb pada: drążek i dwa przyciski myszy": [
+"Gamepad mode: stick and two mouse buttons",
+"Gamepad-Modus: Stick und zwei Maustasten",
+"Mode manette : joystick et deux boutons de souris",
+"Modo mando: palanca y dos botones del ratón",
+"Modalità gamepad: stick e due pulsanti del mouse",
+"Modo controle: analógico e dois botões do mouse",
+"Gamepadmodus: stick en twee muisknoppen",
+"Režim gamepadu: páčka a dvě tlačítka myši",
+"Režim gamepadu: páčka a dve tlačidlá myši",
+"Режим геймпада: джойстик і дві кнопки миші",
+"Режим геймпада: джойстик и две кнопки мыши",
+"Oyun kolu modu: çubuk ve iki fare düğmesi",
+"手柄模式:摇杆和两个鼠标按键"
+],
 "Klawisze specjalne": [
 "Special keys",
 "Sondertasten",
