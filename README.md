@@ -55,4 +55,4 @@ Po zmianie czegokolwiek w `shared/` uruchom `./sync.sh`.
 Tag `vX.Y.Z` (albo gałąź `wydaj-vX.Y.Z`) uruchamia workflow `Release`: `Remote-Windows.exe` (instalator NSIS), `Remote-Android.apk`, `Remote-Linux.AppImage`, `Remote-macOS-AppleSilicon.dmg`, `Remote-macOS-Intel.dmg`. Strona w przeglądarce: https://jkusa87-art.github.io/Remote-by-Paker/
 
 ## Licencja
-GNU GPL v3 — zob. `LICENSE.txt`. Autor: jkusa87-art.
+GNU GPL v3 — zob. `LICENSE.txt`. Autor: pakersoft.com.

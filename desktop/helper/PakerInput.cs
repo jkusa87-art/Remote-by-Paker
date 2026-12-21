@@ -7,7 +7,7 @@
 //   T base64      – wpisz tekst (UTF-8 w base64)
 // Z parametrem --watch wypisuje (co 0,7 s, przy zmianie) tytuły widocznych okien jako „W base64” –
 // służy ochronie przed oszustwami (wykrywanie stron i programów finansowych).
-// Copyright © 2026 jkusa87-art – licencja GPL v3
+// Copyright © 2026 PakerSoft (pakersoft.com) – licencja GPL v3
 using System;
 using System.Runtime.InteropServices;
 using System.Text;

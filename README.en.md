@@ -28,4 +28,4 @@ Windows: elevated windows and UAC prompts can't be controlled remotely; Ctrl+Alt
 ## Build
 `cd desktop && npm install && npm start` · `./sync.sh && cd android && gradle assembleDebug` · `node tests/test.js` · release: push tag `vX.Y.Z`.
 
-License: GNU GPL v3. Author: jkusa87-art.
+License: GNU GPL v3. Author: pakersoft.com.
