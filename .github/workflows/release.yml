@@ -48,13 +48,11 @@ jobs:
           rm -f "$RUNNER_TEMP/paker.keystore"
       - name: Rename
         run: cp android/app/build/outputs/apk/release/app-release.apk Remote-Android.apk
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'wydaj-')
-        with:
-          tag_name: ${{ env.TAG }}
-          files: Remote-Android.apk
       - uses: actions/upload-artifact@v4
-        with: { name: apk, path: Remote-Android.apk }
+        with:
+          name: ready-1
+          if-no-files-found: error
+          path: Remote-Android.apk
   desktop-linux:
     runs-on: ubuntu-latest
     steps:
@@ -79,11 +77,11 @@ jobs:
         run: |
           npm install
           npm run dist -- --publish never
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'wydaj-')
+      - uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ env.TAG }}
-          files: desktop/dist/Remote-Linux.AppImage
+          name: ready-2
+          if-no-files-found: error
+          path: desktop/dist/Remote-Linux.AppImage
   desktop-windows:
     runs-on: windows-latest
     steps:
@@ -123,12 +121,10 @@ jobs:
           Copy-Item "desktop\installer\Remote-Setup-$v.exe" Remote-Windows.exe
           Copy-Item "desktop\installer\Remote-Setup-$v.exe" "Remote-Setup-$v.exe"
       - uses: actions/upload-artifact@v4
-        with: { name: windows-installer, path: Remote-Windows.exe }
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'wydaj-')
         with:
-          tag_name: ${{ env.TAG }}
-          files: |
+          name: ready-3
+          if-no-files-found: error
+          path: |
             Remote-Windows.exe
             Remote-Setup-*.exe
   desktop-mac:
@@ -156,10 +152,55 @@ jobs:
           npm run dist:mac -- --publish never
           mv dist/Remote-macOS-arm64.dmg ../Remote-macOS-AppleSilicon.dmg
           mv dist/Remote-macOS-x64.dmg ../Remote-macOS-Intel.dmg
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'wydaj-')
+      - uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ env.TAG }}
-          files: |
+          name: ready-4
+          if-no-files-found: error
+          path: |
             Remote-macOS-AppleSilicon.dmg
             Remote-macOS-Intel.dmg
+
+  publish-complete:
+    runs-on: ubuntu-latest
+    needs: [android, desktop-linux, desktop-windows, desktop-mac]
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'wydaj-v')
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      REQUESTED: ${{ inputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ready-*
+          path: out
+          merge-multiple: true
+      - name: Validate full release and Android upgrade
+        working-directory: out
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${REQUESTED:-${GITHUB_REF_NAME#wydaj-}}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          v="${tag#v}"
+          for f in Remote-Windows.exe Remote-Android.apk Remote-Linux.AppImage Remote-macOS-AppleSilicon.dmg Remote-macOS-Intel.dmg Remote-Setup-$v.exe; do test -s "$f"; done
+          prev=$(gh release view --json tagName --jq .tagName)
+          [[ "$prev" != "$tag" && "$(printf '%s\n' "$prev" "$tag" | sort -V | tail -1)" == "$tag" ]]
+          apk=Remote-Android.apk
+          gh release download "$prev" -p "$apk" -D ../previous
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for f in "$apk" "../previous/$apk"; do
+            "$bt/apksigner" verify --print-certs "$f" | grep 'certificate SHA-256 digest:' > "$f.cert"
+            "$bt/aapt2" dump badging "$f" | grep '^package:' > "$f.info"
+          done
+          cmp "$apk.cert" "../previous/$apk.cert"
+          field(){ cut -d"'" -f"$1" "$2.info"; }
+          [[ "$(field 2 "$apk")" == "$(field 2 "../previous/$apk")" ]]
+          [[ "$(field 4 "$apk")" -gt "$(field 4 "../previous/$apk")" ]]
+          [[ "$(field 6 "$apk")" == "$v" ]]
+          mv "$apk.cert" "$apk.info" ../previous/
+
+          sha256sum * > ../SHA256SUMS.txt
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Remote $v" --generate-notes * ../SHA256SUMS.txt
+          gh release download "$tag" -D ../verify
+          (cd ../verify && sha256sum -c SHA256SUMS.txt)
+          gh release edit "$tag" --draft=false --latest

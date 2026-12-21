@@ -166,3 +166,8 @@ body.inview{overflow:hidden}
 }
 .vtime{font-size:12px;color:var(--mut);white-space:nowrap;margin:0 6px;font-variant-numeric:tabular-nums}
 #vQual{width:auto;max-width:150px;font-size:12px;padding:3px 6px}
+
+/* PakerSoft: kontrast i czytelność sterowania */
+:root[data-theme="light"] { --acc:#1556a5; --mut:#475569; }
+:root[data-theme="light"] .btn.pri, :root[data-theme="light"] .vtab.on,
+:root[data-theme="light"] .seg button.on, :root[data-theme="light"] .chip.on { color:#fff; }
