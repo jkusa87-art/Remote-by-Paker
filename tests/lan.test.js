@@ -6,6 +6,8 @@ const L = require('../shared/lan.js'), { Lan } = require('../desktop/lan.js');
 assert.ok(L.isPrivate('192.168.1.5') && L.isPrivate('172.31.0.1') && !L.isPrivate('172.32.0.1') && !L.isPrivate('8.8.8.8') && !L.isPrivate('127.0.0.1') && !L.isPrivate('10.0.0.256'));
 const home = [{ ip: '192.168.1.23', prefix: 24 }];
 for (const [ip, ok] of [['192.168.1.50', true], ['192.168.1.23', false], ['192.168.1.255', false], ['192.168.1.0', false], ['192.168.2.50', false], ['127.0.0.1', false], ['169.254.169.254', false], ['1.1.1.1', false], ['x', false]]) assert.equal(L.allowed(ip, home), ok, ip);
+/* w większej sieci końcówka .0 lub .255 to zwykły adres */
+for (const [ip, ok] of [['10.1.1.0', true], ['10.1.1.255', true], ['10.1.0.0', false], ['10.1.15.255', false], ['10.1.16.1', false]]) assert.equal(L.allowed(ip, [{ ip: '10.1.0.9', prefix: 20 }]), ok, ip);
 assert.equal(L.hosts(home[0]).length, 253);
 assert.equal(L.hosts({ ip: '10.0.5.9', prefix: 8 }).length, 253);
 
@@ -21,7 +23,7 @@ async function main() {
   const dev = process.env.LAN_IP ? { address: process.env.LAN_IP } : Object.values(os.networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal && L.isPrivate(a.address));
   if (!dev) { console.log('Pominięto test tunelu: brak prywatnego adresu.'); return; }
   const ip = dev.address, o = ip.split('.').map(Number), self = [...o.slice(0, 3), o[3] === 9 ? 10 : 9].join('.');
-  const nets = [{ ip: self, prefix: 24 }], big = crypto.randomBytes(12 * 1024 * 1024);
+  const nets = [{ ip: self, prefix: Number(String(dev.cidr || '').split('/')[1]) || 24 }], big = crypto.randomBytes(12 * 1024 * 1024);
   const web = http.createServer((q, r) => {
     if (q.url === '/api/about') r.end('{"info": {"brand": "Zgemma", "model": "H9S", "boxtype": "h9", "enigmaver": "2026-01-01"}}');
     else if (q.url === '/big') r.end(big);
