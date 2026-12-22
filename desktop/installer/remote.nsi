@@ -5,7 +5,7 @@ ManifestDPIAware true
 !define APPNAME "Remote Help by Paker"
 !define EXE "Remote Help by Paker.exe"
 !ifndef VERSION
-  !define VERSION "1.5.0"
+  !define VERSION "1.5.1"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\dist\win-unpacked"
@@ -31,6 +31,7 @@ VIAddVersionKey "CompanyName" "Paker"
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
 !include "nsDialogs.nsh"
+!include "skroty.nsh"
 
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
@@ -327,6 +328,7 @@ Section "Uninstall"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\${EXE}"
   DeleteRegKey HKLM "Software\Paker\Remote"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "io.github.jkusa87art.remote"
+  !insertmacro PakerUsunSkroty "$INSTDIR\${EXE}" all
   Delete "$SMPROGRAMS\Remote Help by Paker.lnk"
   Delete "$SMPROGRAMS\Pomoc Zdalna by Paker.lnk"
   Delete "$SMPROGRAMS\Fernhilfe by Paker.lnk"

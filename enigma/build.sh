@@ -1,5 +1,5 @@
 #!/bin/bash
-# Buduje dist/paker-remote.ipk dla dekoderów Enigma2 (ARM i MIPS w jednym pakiecie). Użycie: enigma/build.sh 1.5.0
+# Buduje dist/paker-remote.ipk dla dekoderów Enigma2 (ARM i MIPS w jednym pakiecie). Użycie: enigma/build.sh 1.5.1
 set -euo pipefail
 cd "$(dirname "$0")"
 V="${1:?wersja}"; OUT="$PWD/dist"; W="$(mktemp -d)"
