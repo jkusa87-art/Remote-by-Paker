@@ -186,6 +186,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun hostCallEnd(sid: String) { Hub.core?.callEnd(sid) }
         @JavascriptInterface fun hostGuardAllow() { Hub.core?.allowGuard() }
         @JavascriptInterface fun hostSetLevel(sid: String, level: Int) { Hub.core?.setLevel(sid, level) }
+        @JavascriptInterface fun hostLan(sid: String, ok: Boolean) { Hub.core?.lan(sid, ok) }
         @JavascriptInterface fun hostDisconnect(sid: String) { Hub.core?.disconnect(sid) }
         @JavascriptInterface fun hostChat(sid: String, s: String) { Hub.core?.chat(sid, s) }
         @JavascriptInterface fun hostSendFile(sid: String, name: String, b64: String) { Hub.core?.sendFile(sid, name, b64) }

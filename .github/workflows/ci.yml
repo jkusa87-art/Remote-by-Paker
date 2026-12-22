@@ -15,6 +15,7 @@ jobs:
           node-version: 22
       - run: node tests/test.js
       - run: node tests/signal.test.js
+      - run: sudo "$(which node)" tests/lan.test.js
   android:
     runs-on: ubuntu-latest
     steps:

@@ -316,7 +316,7 @@
     async answer(sdp) {
       const pc = this._pc();
       pc.onicecandidate = (e) => { if (e.candidate) this.host.sig.send(this.src, 'CANDIDATE', { c: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); };
-      pc.ondatachannel = (e) => { if (e.channel.label === 'ctl') this._bindDc(e.channel); };
+      pc.ondatachannel = (e) => { if (e.channel.label === 'ctl') this._bindDc(e.channel); else if (e.channel.label === 'lan') { if (this.onLan) this.onLan(e.channel); else e.channel.close(); } };
       pc.ontrack = (e) => this._callTrack(e);
       await pc.setRemoteDescription({ type: 'offer', sdp });
       for (const c of (this._iceQ || []).splice(0)) { try { await pc.addIceCandidate(c); } catch (e) { /* nic */ } }
@@ -343,6 +343,7 @@
           H.fails.push(Date.now()); H.emit('badpw');
           this.send({ t: 'auth-fail', locked: H.locked() }); this.close('badpw'); return;
         }
+        this.permanent = !!hit.permanent;
         this._deciding = true; this.send({ t: 'wait' });
         let level = 0;
         try { level = await o.decide({ session: this, name: this.peerName, os: this.peerOs, want: this.want, permanent: !!hit.permanent }); } catch (e) { level = 0; }

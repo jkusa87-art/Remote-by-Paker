@@ -3,6 +3,7 @@
   'use strict';
   const R = window.PakerRTC;
   const G = window.PakerGuard;
+  const N = window.PakerLan;
   const desktop = !!window.paker, android = !!window.PakerAndroid;
   const isTv = android && !!(window.PakerAndroid.isTv && window.PakerAndroid.isTv());
   const $ = (s, r) => (r || document).querySelector(s);
@@ -26,7 +27,7 @@
   /* ====================== ustawienia ====================== */
   const cfg = Object.assign({
     id: '', token: '', name: '', permPw: '', unattended: false, unattendedLevel: 2, allow: true,
-    signal: '', turnUrl: '', turnUser: '', turnPass: '', want: 2, maxMin: 0,
+    signal: '', turnUrl: '', turnUser: '', turnPass: '', want: 2, maxMin: 0, lanAuto: false,
   }, store.get('cfg', {}));
   if (!cfg.id) { cfg.id = R.newId(); cfg.token = R.hex(crypto.getRandomValues(new Uint8Array(8))); }
   if (!cfg.name) cfg.name = (desktop && window.paker.hostname) ? window.paker.hostname() : (android && window.PakerAndroid.deviceName ? window.PakerAndroid.deviceName() : '');
@@ -80,6 +81,7 @@
     mic: ic('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>'),
     micoff: ic('<path d="M1 1l22 22M9 9v2a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.6M17 16.9A7 7 0 0 1 5 11M19 11a7 7 0 0 1-.1 1.2M12 18v4"/>'),
     shield: ic('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
+    net: ic('<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/>'),
     plug: ic('<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"/>'),
   };
 
@@ -144,6 +146,7 @@
       <button class="ibtn" id="vCallA" title="${T('Rozmowa głosowa')}">${IC.phone}</button>
       <button class="ibtn" id="vCallV" title="${T('Rozmowa wideo')}">${IC.video}</button>
       <button class="ibtn" id="vPriv" title="${T('Zasłoń ekran')}">${IC.eyeoff}</button>
+      <button class="ibtn" id="vLan" title="${T('Urządzenia w sieci')}" hidden>${IC.net}</button>
       <button class="ibtn" id="vTools" title="${T('Narzędzia zaawansowane')}">${IC.tools}</button>
       <button class="ibtn" id="vFit" title="${T('Dopasuj / rzeczywisty rozmiar')}">${IC.fit}</button>
       <button class="ibtn" id="vFull" title="${T('Pełny ekran')}">${IC.full}</button>
@@ -332,6 +335,19 @@
     return p.then((v) => Number(v) || 0);
   }
 
+  /* --- prośba o dostęp do innych urządzeń w tej sieci (osobna zgoda, jedno kliknięcie) --- */
+  let lanAskSid = null;
+  function askLan(sid, name) {
+    if (desktop && window.paker.attention) window.paker.attention();
+    if (android && window.PakerAndroid.attention) window.PakerAndroid.attention();
+    lanAskSid = sid;
+    return modal(`<h3>${IC.net} ${T('Dostęp do urządzeń w Twojej sieci')}</h3>
+      <p>${T('{n} prosi o dostęp do innych urządzeń w tej sieci, np. dekodera, routera lub komputera.', { n: '<b>' + esc(name || T('(bez nazwy)')) + '</b>' })}</p>
+      <div class="warn">${T('Zgódź się tylko, jeśli znasz tę osobę i prosisz ją o pomoc przy takim urządzeniu. Dostęp znika po zakończeniu połączenia.')}</div>
+      <div class="row end"><button class="btn danger" data-close="0">${T('Odrzuć')}</button><button class="btn pri" data-close="1">${T('Zgadzam się')}</button></div>`).then((v) => { lanAskSid = null; return v === '1'; });
+  }
+  function lanAskGone(alive) { if (lanAskSid && !alive(lanAskSid) && modal.close) modal.close('0'); }
+
   /* --- zaplecze hosta: JS (komputer, strona) albo natywne (Android) --- */
   let backend = null;
   class JsBackend {
@@ -345,7 +361,7 @@
         getPasswords: passwords, decide,
         caps: (l) => ({
           control: l >= 2 && maxLevel >= 2, clipboard: l >= 2 && !!desktop, files: l >= 3, privacy: l >= 3 && !!(desktop && P.privacy && P.platform() === 'win32'),
-          programs: l >= 3 && !!(desktop && P.platform() === 'win32'), call: { video: true }, guard: !!desktop, actions: l >= 3 && desktop ? (P.platform() === 'win32' ? ['settings', 'control', 'taskmgr', 'lock', 'restart'] : ['lock']) : [], kind: desktop ? 'desktop' : 'web',
+          programs: l >= 3 && !!(desktop && P.platform() === 'win32'), lan: l >= 3 && !!(desktop && P.lan), call: { video: true }, guard: !!desktop, actions: l >= 3 && desktop ? (P.platform() === 'win32' ? ['settings', 'control', 'taskmgr', 'lock', 'restart'] : ['lock']) : [], kind: desktop ? 'desktop' : 'web',
         }),
         displays: async () => (desktop ? (await P.sources()).map((s, i) => ({ i, name: s.name, w: s.w, h: s.h })) : [{ i: 0, name: T('Ekran') }]),
         media: async (i) => {
@@ -369,7 +385,8 @@
           s._wired = true;
           s.on('chat', (txt) => this.emit('chat', s.src, txt));
           s.on('file', (f) => saveIncoming(f));
-          s.on('closed', () => { if (s.privacy) this.privacy(false); this.emit('change'); });
+          s.on('closed', () => { if (s.privacy) this.privacy(false); if (s.lanSrv) s.lanSrv.destroy(); s.lanOk = false; lanAskGone((sid) => sid !== s.src); this.emit('change'); });
+          s.onLan = (ch) => this.lanChannel(s, ch);
           wireCall(s, () => s.peerName);
         }
         for (const s of h.sessions.values()) if (this.guardOn && s.level) s.setGuard(true, this.guardWhat);
@@ -406,10 +423,30 @@
     }
     stop() { if (this.h) this.h.stop(); this.h = null; clearInterval(this.clipT); clearInterval(this.limitT); this.paused = false; this.privacy(false); this.emit('net', 'stop'); this.emit('change'); }
     passwords() { /* hasła czytane przy każdej próbie */ }
-    sessions() { return this.h ? this.h.active().map((s) => ({ sid: s.src, name: s.peerName, os: s.peerOs, level: s.level })) : []; }
+    sessions() { return this.h ? this.h.active().map((s) => ({ sid: s.src, name: s.peerName, os: s.peerOs, level: s.level, lan: !!s.lanOk })) : []; }
+    lanChannel(s, ch) {
+      if (!s.lanOk || s.lanSrv) { ch.close(); return; }
+      const srv = s.lanSrv = new N.Server(ch, s.src, window.paker.lan, () => s.lanOk && s.level >= 3 && !s.guarded);
+      ch.addEventListener('close', () => { if (s.lanSrv === srv) s.lanSrv = null; });
+    }
+    async lanReq(s) {
+      const no = (why) => s.send({ t: 'lan', ok: false, why });
+      if (s.lanAsk) return;
+      if (!window.paker.lan.nets().length) { no('nonet'); return; }
+      s.lanAsk = true;
+      const ok = s.lanOk || (s.permanent && cfg.unattended && cfg.lanAuto) || await askLan(s.src, s.peerName);
+      s.lanAsk = false;
+      if (!ok || s.level < 3 || s.closedFlag) { no('denied'); return; }
+      s.lanOk = true; s.send({ t: 'lan', ok: true, nets: window.paker.lan.nets() }); this.emit('change');
+    }
+    lanStop(sid) {
+      const s = this.get(sid); if (!s || !s.lanOk) return;
+      s.lanOk = false; if (s.lanSrv) { s.lanSrv.destroy(); s.lanSrv = null; }
+      s.send({ t: 'lan', ok: false, why: 'off' }); this.emit('change');
+    }
     get(sid) { return this.h && this.h.sessions.get(sid); }
     peer(sid) { return this.get(sid); }
-    setLevel(sid, l) { const s = this.get(sid); if (s) { if (l < 3 && s.privacy) this.privacy(false); s.setLevel(l); } }
+    setLevel(sid, l) { const s = this.get(sid); if (s) { if (l < 3 && s.privacy) this.privacy(false); if (l < 3) this.lanStop(sid); s.setLevel(l); } }
     disconnect(sid) { const s = this.get(sid); if (s) s.close('local'); }
     disconnectAll() { if (this.h) for (const s of this.h.active()) s.close('local'); }
     chat(sid, txt) { const s = this.get(sid); if (s) s.send({ t: 'chat', s: txt }); }
@@ -431,6 +468,8 @@
       if (m.t === 'in') { if (L >= 2 && maxLevel >= 2 && desktop && !this.paused) P.input(m); return; }
       if (m.t === 'clip') { if (L >= 2 && desktop) { this.clipLast = String(m.s || ''); P.clipWrite(this.clipLast); } return; }
       if (L < 3 || !desktop) return;
+      if (m.t === 'lan-req') { await this.lanReq(s); return; }
+      if (m.t === 'lan-stop') { this.lanStop(s.src); return; }
       if (m.t === 'privacy') { if (m.on && this.guardOn) { s.send({ t: 'privacy', on: false }); return; } this.privacy(!!m.on); return; }
       if (m.t === 'programs') { s.send({ t: 'programs', list: await P.programs() }); return; }
       if (m.t === 'uninstall') { const r = await P.uninstall(String(m.id)); s.send({ t: 'info', k: r ? 'uninstall-started' : 'uninstall-failed' }); return; }
@@ -442,7 +481,7 @@
     constructor() { this.listeners = {}; this.list = []; this.pending = {}; }
     on(e, f) { (this.listeners[e] = this.listeners[e] || []).push(f); }
     emit(e, ...a) { (this.listeners[e] || []).forEach((f) => f(...a)); }
-    conf() { return JSON.stringify({ guardSites: G.SITES.map(G.fold), guardApps: G.APPS, signal: signalUrl(), ice: iceServers(), id: R.PREFIX + cfg.id, token: cfg.token, name: cfg.name, os: myOs, passwords: passwords(), unattended: cfg.unattended, unattendedLevel: cfg.unattendedLevel }); }
+    conf() { return JSON.stringify({ guardSites: G.SITES.map(G.fold), guardApps: G.APPS, signal: signalUrl(), ice: iceServers(), id: R.PREFIX + cfg.id, token: cfg.token, name: cfg.name, os: myOs, passwords: passwords(), unattended: cfg.unattended, unattendedLevel: cfg.unattendedLevel, lanAuto: !!cfg.lanAuto }); }
     start() {
       window.PakerHostEvent = (json) => {
         let ev; try { ev = JSON.parse(json); } catch (e) { return; }
@@ -453,7 +492,8 @@
           const fake = { on: (x, f) => { this.pending[ev.sid] = f; } };
           decide({ name: ev.name, os: ev.os, want: ev.want, permanent: ev.permanent, session: fake }).then((l) => { delete this.pending[ev.sid]; window.PakerAndroid.hostDecide(ev.sid, l); });
         } else if (ev.e === 'gone') { const f = this.pending[ev.sid]; if (f) f(); }
-        else if (ev.e === 'sessions') { this.list = ev.list || []; this.emit('change'); }
+        else if (ev.e === 'sessions') { this.list = ev.list || []; lanAskGone((sid) => this.list.some((s) => s.sid === sid)); this.emit('change'); }
+        else if (ev.e === 'lan') askLan(ev.sid, ev.name).then((ok) => window.PakerAndroid.hostLan(ev.sid, ok));
         else if (ev.e === 'chat') this.emit('chat', ev.sid, ev.s);
         else if (ev.e === 'file') toast(T('Zapisano: {p}', { p: ev.path }), 5000);
         else if (ev.e === 'perm') renderAndPerm();
@@ -467,6 +507,7 @@
     passwords() { window.PakerAndroid.hostConfig(this.conf()); }
     sessions() { return this.list; }
     setLevel(sid, l) { window.PakerAndroid.hostSetLevel(sid, l); }
+    lanStop(sid) { window.PakerAndroid.hostLan(sid, false); }
     disconnect(sid) { window.PakerAndroid.hostDisconnect(sid); }
     disconnectAll() { this.list.forEach((s) => this.disconnect(s.sid)); }
     chat(sid, txt) { window.PakerAndroid.hostChat(sid, txt); }
@@ -496,10 +537,11 @@
     box.innerHTML = `<h3>${T('Aktywne połączenia')}</h3>` + list.map((s) => `<div class="sess" data-sid="${esc(s.sid)}">
       <div class="srow"><b>${esc(s.name || T('(bez nazwy)'))}</b><span class="muted">${esc(OS_NAME[s.os] || s.os || '')}</span><span class="sp"></span>
       <select class="slv" aria-label="${T('Poziom dostępu')}">${[1, 2, 3].filter((l) => l <= maxLevel).map((l) => `<option value="${l}"${l === s.level ? ' selected' : ''}>${LVL[l]}</option>`).join('')}</select></div>
-      <div class="srow"><button class="btn sm" data-a="chat">${IC.chat} ${T('Czat')}</button><button class="btn sm" data-a="file">${IC.file} ${T('Wyślij plik')}</button><button class="btn sm" data-a="call" title="${T('Rozmowa głosowa')}">${IC.phone}</button>${android ? '' : `<button class="btn sm" data-a="vcall" title="${T('Rozmowa wideo')}">${IC.video}</button>`}<button class="btn sm" data-a="pause">${backend && backend.paused ? T('Wznów sterowanie') : T('Wstrzymaj sterowanie')}</button><span class="sp"></span><button class="btn sm danger" data-a="end">${T('Rozłącz')}</button></div></div>`).join('');
+      <div class="srow"><button class="btn sm" data-a="chat">${IC.chat} ${T('Czat')}</button><button class="btn sm" data-a="file">${IC.file} ${T('Wyślij plik')}</button><button class="btn sm" data-a="call" title="${T('Rozmowa głosowa')}">${IC.phone}</button>${android ? '' : `<button class="btn sm" data-a="vcall" title="${T('Rozmowa wideo')}">${IC.video}</button>`}<button class="btn sm" data-a="pause">${backend && backend.paused ? T('Wznów sterowanie') : T('Wstrzymaj sterowanie')}</button><span class="sp"></span><button class="btn sm danger" data-a="end">${T('Rozłącz')}</button></div>${s.lan ? `<div class="srow"><small>${T('Osoba pomagająca ma dostęp do urządzeń w tej sieci.')}</small><span class="sp"></span><button class="btn sm" data-a="lan">${T('Cofnij dostęp')}</button></div>` : ''}</div>`).join('');
     $$('.sess', box).forEach((el) => {
       const sid = el.dataset.sid;
       $('.slv', el).onchange = (e) => backend.setLevel(sid, Number(e.target.value));
+      const ln = $('[data-a=lan]', el); if (ln) ln.onclick = () => backend.lanStop(sid);
       $('[data-a=end]', el).onclick = () => backend.disconnect(sid);
       const pz = $('[data-a=pause]', el); if (pz) { if (!backend.pauseCtl) pz.hidden = true; else pz.onclick = () => backend.pauseCtl(!backend.paused); }
       $('[data-a=chat]', el).onclick = () => openChat(sid, (txt) => backend.chat(sid, txt));
@@ -716,6 +758,7 @@
       else if (m.t === 'display') { $('#vDisp').value = String(m.i); }
       else if (m.t === 'paused') { c.paused = !!m.on; toolbar(); syncPad(); toast(m.on ? T('Druga osoba wstrzymała sterowanie.') : T('Sterowanie wznowione.'), 4000); }
       else if (m.t === 'programs') showPrograms(m.list || []);
+      else if (m.t === 'lan') lanAnswer(c, m);
       else if (m.t === 'file-refused') toast(T('Druga strona nie przyjmuje plików przy tym poziomie dostępu.'));
       else if (m.t === 'info') {
         const k = { 'time-limit': T('Połączenie zakończone: upłynął limit czasu sesji.'), 'uninstall-started': T('Uruchomiono odinstalowanie. Jeśli pojawi się okno systemu z pytaniem o zgodę, musi je potwierdzić osoba przy tamtym komputerze.'), 'uninstall-failed': T('Nie udało się uruchomić odinstalowania.'), 'action-ok': T('Gotowe.'), 'action-failed': T('Nie udało się.'), nomedia: T('Druga strona nie udostępniła obrazu.'), ended: T('Udostępnianie obrazu zostało zatrzymane.'), 'noaccess': T('Na tamtym urządzeniu nie włączono usługi ułatwień dostępu – możesz tylko oglądać.') }[m.k];
@@ -727,7 +770,7 @@
     c.on('guard', (m) => { $('#vguard').hidden = !m.on; toolbar(); });
     c.on('closed', (r) => {
       if (C !== c) return;
-      C = null; vid.srcObject = null; exitFull();
+      lanEnd(c); C = null; vid.srcObject = null; exitFull();
       $('#view').hidden = true; $('#home').hidden = false; document.body.classList.remove('inview');
       if (r !== 'local') info(T('Połączenie zakończone'), REASON[r] || REASON.remote);
     });
@@ -748,6 +791,8 @@
     $('#vPriv').hidden = !(L >= 3 && caps.privacy);
     $('#vPriv').innerHTML = c.privacy ? IC.eye : IC.eyeoff; $('#vPriv').title = c.privacy ? T('Odsłoń ekran') : T('Zasłoń ekran');
     $('#vPriv').classList.toggle('on', !!c.privacy);
+    $('#vLan').hidden = !(L >= 3 && caps.lan);
+    $('#vLan').classList.toggle('on', !!(c.lan && c.lan.cl));
     $('#vTools').hidden = !(L >= 3 && (caps.programs || (caps.actions || []).length));
     $('#vChat').hidden = !L;
     $('#vCallA').hidden = !(L && caps.call);
@@ -852,6 +897,105 @@
       draw();
     });
   }
+  /* ---- urządzenia w sieci drugiej osoby ----
+     Każde znalezione urządzenie dostaje na tym komputerze własny adres 127.77.x.y; ruch idzie przez połączenie pomocy. */
+  const lanConns = new Map(); /* klucz gniazda w procesie głównym -> numer połączenia */
+  const KIND = { enigma: T('Dekoder Enigma2'), windows: T('Komputer Windows') };
+  if (desktop && window.paker.lan) window.paker.lan.on((type, key, v) => {
+    if (backend && backend.h) for (const s of backend.h.sessions.values()) if (s.lanSrv && s.lanSrv.event(type, key, v)) return;
+    const io = window.paker.lan, cl = C && C.lan && C.lan.cl;
+    if (type === 'conn') {
+      if (!cl) { io.close(key); return; }
+      lanConns.set(key, cl.open(v.host, v.port, { manual: true, data: (u) => io.deliver(key, u), ack: (n) => io.ack(key, n), close: () => { lanConns.delete(key); io.finish(key); } }));
+      return;
+    }
+    const id = lanConns.get(key); if (id === undefined || !cl) return;
+    if (type === 'data') cl.write(id, v);
+    else if (type === 'ack') cl.ack(id, v);
+    else if (type === 'close') { lanConns.delete(key); cl.close(id); }
+  });
+  function lanEnd(c) {
+    if (!c.lan) return;
+    if (c.lan.cl) { const cl = c.lan.cl; c.lan.cl = null; try { cl.dc.close(); } catch (e) { /* nic */ } cl.destroy(); }
+    lanConns.clear(); if (desktop) window.paker.lan.stopLocal();
+    if (c.lan.open && modal.close) modal.close(null);
+    c.lan = null;
+  }
+  $('#vLan').onclick = () => {
+    if (!C) return;
+    if (!desktop || !window.paker.lan) { toast(T('Dostęp do urządzeń w sieci działa w programie na komputer.'), 5000); return; }
+    if (!C.lan) { C.lan = { state: 'wait', devs: [], p: 0, user: 'root' }; C.send({ t: 'lan-req' }); }
+    lanShow(C);
+  };
+  function lanAnswer(c, m) {
+    const l = c.lan; if (!l) return;
+    if (!m.ok) {
+      const why = { nonet: T('Tamto urządzenie nie jest połączone z Wi-Fi ani kablem. Połącz je z tą samą siecią co dekoder.'), off: T('Druga osoba cofnęła dostęp do sieci.') }[m.why] || T('Druga osoba nie zgodziła się na dostęp do sieci.');
+      lanEnd(c); toolbar(); toast(why, 6000); return;
+    }
+    if (l.cl) return;
+    l.nets = (Array.isArray(m.nets) ? m.nets : []).filter((n) => n && N.isPrivate(n.ip) && n.prefix >= 8 && n.prefix <= 30).slice(0, 3);
+    const dc = c.pc.createDataChannel('lan', { ordered: true });
+    dc.onopen = () => { if (c.lan !== l) return; l.cl = new N.Client(dc); toolbar(); lanScan(c); };
+    dc.addEventListener('close', () => { if (c.lan === l) { lanEnd(c); toolbar(); } });
+  }
+  async function lanScan(c) {
+    const l = c.lan; if (!l || !l.cl || l.state === 'scan') return;
+    l.state = 'scan'; l.p = 0; lanDraw(c);
+    await l.cl.scan(l.nets, (p) => { l.p = p; const b = $('#lanP'); if (b) b.value = p; }, (d) => { lanPut(l, d); lanDraw(c); });
+    if (c.lan === l) { l.state = 'done'; lanDraw(c); }
+  }
+  function lanPut(l, d) { l.devs = l.devs.filter((x) => x.ip !== d.ip).concat(d); const n = (x) => x.ip.split('.').reduce((a, b) => a * 256 + Number(b), 0); l.devs.sort((a, b) => (b.kind === 'enigma') - (a.kind === 'enigma') || n(a) - n(b)); }
+  function lanShow(c) {
+    const l = c.lan;
+    modal(`<h3>${IC.net} ${T('Urządzenia w sieci')}</h3><div id="lanTop"></div><ul class="list progs" id="lanList"></ul>
+      <form class="row" id="lanForm"><input id="lanIp" inputmode="decimal" autocomplete="off" placeholder="${T('Adres IP urządzenia')}"><button class="btn">${T('Sprawdź')}</button></form>
+      <label class="fl">${T('Użytkownik do SSH i FTP')}<input id="lanUser" maxlength="32" autocomplete="off" value="${esc(l.user)}"></label>
+      <div class="row end"><button class="btn" id="lanAgain">${IC.refresh} ${T('Szukaj ponownie')}</button><button class="btn pri" data-close="">${T('Zamknij')}</button></div>`, (d) => {
+      l.open = true; lanDraw(c);
+      $('#lanUser', d).oninput = (e) => { l.user = e.target.value.trim(); };
+      $('#lanAgain', d).onclick = () => lanScan(c);
+      $('#lanForm', d).onsubmit = async (e) => {
+        e.preventDefault(); const ip = $('#lanIp', d).value.trim(); if (!l.cl) return;
+        if (!N.allowed(ip, l.nets)) { toast(T('Ten adres jest spoza sieci drugiej osoby.'), 4000); return; }
+        const dev = await l.cl.inspect(ip);
+        if (!dev.alive) { toast(T('To urządzenie nie odpowiada.'), 4000); return; }
+        lanPut(l, dev); lanDraw(c);
+      };
+    }).then(() => { l.open = false; });
+  }
+  function lanDraw(c) {
+    const l = c.lan, top = $('#lanTop'), ul = $('#lanList'); if (!l || !top) return;
+    top.innerHTML = l.state === 'wait' ? `<p class="muted">${T('Czekam na zgodę drugiej osoby…')}</p>` : l.state === 'scan' ? `<p class="muted">${T('Szukam urządzeń w sieci…')}</p><progress id="lanP" max="1" value="${l.p}"></progress>`
+      : `<p class="muted">${l.devs.length ? T('Kliknij, aby otworzyć na swoim komputerze. Adresy działają do końca połączenia.') : T('Nie znaleziono urządzeń. Możesz wpisać adres ręcznie.')}</p>`;
+    $('#lanAgain').disabled = l.state !== 'done';
+    const win = window.paker.platform() === 'win32';
+    ul.innerHTML = l.devs.map((d, i) => {
+      const has = (p) => d.ports.includes(p), b = [], add = (k, p, t) => b.push(`<button class="btn sm" data-i="${i}" data-k="${k}" data-p="${p}">${t}</button>`);
+      const web = [80, 8080, 5000].find(has), tls = [443, 8443].find(has);
+      if (web) add('http', web, T('Panel WWW')); else if (tls) add('https', tls, T('Panel WWW'));
+      if (has(22)) add('ssh', 22, 'SSH');
+      if (has(21)) add('ftp', 21, 'FTP');
+      if (has(3389)) add('rdp', 3389, T('Pulpit zdalny'));
+      if (has(23)) add('addr', 23, 'Telnet');
+      if (has(5900)) add('addr', 5900, 'VNC');
+      return `<li><div><b>${esc(d.name || KIND[d.kind] || T('Urządzenie'))}</b><small>${esc(d.ip)}${d.kind && d.name ? ' · ' + KIND[d.kind] : ''}</small></div><span class="lanb">${b.join('')}</span></li>`;
+    }).join('');
+    $$('[data-k]', ul).forEach((el) => { el.onclick = () => lanOpen(c, l.devs[Number(el.dataset.i)], el.dataset.k, Number(el.dataset.p), win); });
+  }
+  async function lanOpen(c, d, kind, port, win) {
+    const io = window.paker.lan;
+    /* wszystkie porty urządzenia naraz – panel dekodera odsyła np. do podglądu kanału na 8001 */
+    for (const p of new Set(d.ports.concat(d.kind === 'enigma' ? [8001, 8002] : []))) if (p !== port) await io.listen(d.ip, p);
+    const r = await io.listen(d.ip, port);
+    if (!r) { toast(T('Nie udało się otworzyć połączenia.'), 4000); return; }
+    const user = c.lan && c.lan.user || 'root';
+    if (kind !== 'addr' && await io.run(kind, r.at, r.port, user, cAlias(c, d))) return;
+    const a = kind === 'ssh' ? `ssh -p ${r.port} ${user}@${r.at}` : `${kind === 'addr' ? '' : kind + '://'}${r.at}:${r.port}`;
+    await copy(a); toast(T('Skopiowano adres: {a}', { a }), 8000);
+  }
+  const cAlias = (c, d) => 'paker-' + String(c.o.target).replace(/\D/g, '') + '-' + d.ip;
+
   const confirmBox = (text, ok) => modal(`<p>${esc(text)}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn danger" data-close="1">${esc(ok)}</button></div>`).then((v) => !!v);
 
   /* --- wejście: mysz, dotyk, klawiatura, pilot --- */
@@ -1014,6 +1158,7 @@
       <label class="fl">${T('Stałe hasło (opcjonalne)')}<input id="sPerm" type="password" autocomplete="new-password" placeholder="${T('puste = tylko hasło jednorazowe')}" value="${esc(cfg.permPw)}"></label>
       <label class="chk"><input type="checkbox" id="sUn"${cfg.unattended ? ' checked' : ''}> <span>${T('Dostęp bez potwierdzania, gdy ktoś poda stałe hasło')}</span></label>
       <label class="fl" id="sUnLvRow">${T('Poziom dostępu bez potwierdzania')}<select id="sUnLv">${[1, 2, 3].filter((l) => l <= maxLevel).map((l) => `<option value="${l}"${l === cfg.unattendedLevel ? ' selected' : ''}>${LVL[l]}</option>`).join('')}</select></label>
+      ${desktop || android ? `<label class="chk" id="sLanRow"><input type="checkbox" id="sLan"${cfg.lanAuto ? ' checked' : ''}> <span>${T('Dostęp do urządzeń w sieci bez pytania (przy pełnym dostępie ze stałym hasłem)')}</span></label>` : ''}
       <label class="fl">${T('Limit czasu sesji')}<select id="sMax">${[0, 15, 30, 60, 120].map((m) => `<option value="${m}"${m === (cfg.maxMin || 0) ? ' selected' : ''}>${m ? T('{n} min', { n: m }) : T('bez limitu')}</option>`).join('')}</select></label>
       <small class="muted">${T('Przydatne dla własnego komputera lub telewizora. Stałe hasło powinno mieć co najmniej 8 znaków.')}</small>
       ${desktop && window.paker.platform() === 'win32' ? `<label class="chk"><input type="checkbox" id="sLogin"${window.paker.loginItem() ? ' checked' : ''}> <span>${T('Uruchamiaj razem z Windows (w tle)')}</span></label>` : ''}
@@ -1025,13 +1170,13 @@
       </details>
       <p class="muted about">${esc(NAME)} ${esc(ver)} · © 2026 PakerSoft (pakersoft.com) · ${T('licencja GNU GPL v3')} · <a href="https://jkusa87-art.github.io/" target="_blank" rel="noopener">jkusa87-art.github.io</a> · <a href="https://github.com/jkusa87-art/Remote-by-Paker" target="_blank" rel="noopener">GitHub</a></p>
       <div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" id="sOk">${T('Zapisz')}</button></div>`, (d, close) => {
-      const un = () => { $('#sUnLvRow', d).hidden = !$('#sUn', d).checked; }; $('#sUn', d).onchange = un; un();
+      const un = () => { $('#sUnLvRow', d).hidden = !$('#sUn', d).checked; if ($('#sLanRow', d)) $('#sLanRow', d).hidden = !$('#sUn', d).checked || $('#sUnLv', d).value !== '3'; }; $('#sUnLv', d).onchange = () => un(); $('#sUn', d).onchange = un; un();
       $('#sNewId', d).onclick = () => { cfg.id = R.newId(); cfg.token = R.hex(crypto.getRandomValues(new Uint8Array(8))); saveCfg(); location.reload(); };
       $('#sOk', d).onclick = () => {
         const perm = $('#sPerm', d).value;
         if (perm && perm.length < 8) { toast(T('Stałe hasło musi mieć co najmniej 8 znaków.')); return; }
         const restart = $('#sSig', d).value.trim() !== cfg.signal || $('#sTurn', d).value.trim() !== cfg.turnUrl;
-        Object.assign(cfg, { name: $('#sName', d).value.trim(), permPw: perm, unattended: $('#sUn', d).checked && !!perm, unattendedLevel: Number($('#sUnLv', d).value), maxMin: Number($('#sMax', d).value) || 0, signal: $('#sSig', d).value.trim(), turnUrl: $('#sTurn', d).value.trim(), turnUser: $('#sTu', d).value, turnPass: $('#sTp', d).value });
+        Object.assign(cfg, { name: $('#sName', d).value.trim(), permPw: perm, unattended: $('#sUn', d).checked && !!perm, unattendedLevel: Number($('#sUnLv', d).value), maxMin: Number($('#sMax', d).value) || 0, lanAuto: !!($('#sLan', d) && $('#sLan', d).checked && $('#sUn', d).checked && perm), signal: $('#sSig', d).value.trim(), turnUrl: $('#sTurn', d).value.trim(), turnUser: $('#sTu', d).value, turnPass: $('#sTp', d).value });
         if ($('#sLogin', d)) window.paker.loginItem($('#sLogin', d).checked);
         saveCfg(); close(null); toast(T('Zapisano'));
         if (backend && backend.passwords) backend.passwords();

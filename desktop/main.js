@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const cp = require('child_process');
 const VK = require('./vk.js');
+const { Lan, nets: lanNets } = require('./lan.js');
 
 let win = null, bar = null, curDisplay = null, helper = null, lang = 'en';
 const covers = new Map();
@@ -28,7 +29,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (OK_URL.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (OK_URL.test(url)) shell.openExternal(url); } });
-  win.on('closed', () => { win = null; privacy(false); sessionBar(null); });
+  win.on('closed', () => { win = null; lan.stopAll(); privacy(false); sessionBar(null); });
 }
 
 /* ---------------- wstrzykiwanie wejścia ---------------- */
@@ -224,11 +225,34 @@ function saveFile(name, bytes) {
   return p;
 }
 
+/* ---------------- urządzenia w sieci ---------------- */
+const lan = new Lan((type, key, v) => { if (win && !win.isDestroyed()) win.webContents.send('lan', type, key, v); });
+const LAN_OPS = ['connect', 'write', 'deliver', 'ack', 'close', 'finish', 'stopLocal'];
+ipcMain.on('lan', (e, op, ...a) => { if (LAN_OPS.includes(op)) lan[op](...a); });
+ipcMain.handle('lanListen', (e, host, port) => lan.listen(String(host), Number(port)).catch(() => null));
+/* otwiera lokalny adres tunelu w odpowiednim programie; false = tego systemu nie obsługujemy, interfejs pokaże adres */
+ipcMain.handle('lanRun', async (e, kind, at, port, user, alias) => {
+  at = String(at); port = Number(port); user = String(user || 'root');
+  if (!/^127(\.\d{1,3}){3}$/.test(at) || !(port > 0 && port < 65536) || !/^[A-Za-z0-9._-]{1,32}$/.test(user) || user[0] === '-') return false;
+  const run = (f, args, o) => new Promise((res) => { try { const p = cp.spawn(f, args, Object.assign({ detached: true, stdio: 'ignore' }, o)); p.on('error', () => res(false)); p.on('spawn', () => { p.unref(); res(true); }); } catch { res(false); } });
+  if (kind === 'http' || kind === 'https') { await shell.openExternal(`${kind}://${at}:${port}/`); return true; }
+  if (!isWin) return false;
+  if (kind === 'ftp') return run('explorer.exe', [`ftp://${user}@${at}:${port}/`]);
+  if (kind === 'rdp') return run('mstsc.exe', [`/v:${at}:${port}`]);
+  if (kind === 'ssh') {
+    /* klucz serwera zapamiętywany pod nazwą urządzenia, a nie lokalnego adresu – ten bywa wspólny dla różnych sieci */
+    const al = String(alias || '').replace(/[^A-Za-z0-9.-]/g, '').slice(0, 60) || 'paker';
+    return run('cmd.exe', ['/d', '/c', `start "SSH" cmd /k ssh -o HostKeyAlias=${al} -o HostKeyAlgorithms=+ssh-rsa -p ${port} ${user}@${at}`], { windowsVerbatimArguments: true, windowsHide: true });
+  }
+  return false;
+});
+
 /* ---------------- IPC ---------------- */
 ipcMain.on('sync', (e, k, v) => {
   if (k === 'hostname') e.returnValue = os.hostname();
   else if (k === 'platform') e.returnValue = process.platform;
   else if (k === 'version') e.returnValue = app.getVersion();
+  else if (k === 'lanNets') e.returnValue = lanNets();
   else if (k === 'canControl') e.returnValue = canControl();
   else if (k === 'clipRead') e.returnValue = clipboard.readText();
   else if (k === 'loginItem') e.returnValue = isWin ? app.getLoginItemSettings().openAtLogin : false;

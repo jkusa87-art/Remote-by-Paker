@@ -21,6 +21,8 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 
 **Zasłonięcie ekranu (Windows):** osoba pomagająca może wygasić monitor drugiej osoby, a sama nadal widzi pulpit (np. gdy loguje się do swoich kont albo wpisuje hasło). Osoba przy komputerze widzi komunikat i pasek z przyciskami **Odsłoń ekran** i **Rozłącz**, a skrót **Ctrl+Alt+Shift+U** zawsze odsłania ekran.
 
+**Urządzenia w sieci (dekoder, router, inny komputer):** telefon, telewizor z Androidem albo komputer drugiej osoby może być bramą do jej sieci domowej. Osoba pomagająca (w programie na komputer, przy pełnym dostępie) klika ikonę sieci na pasku, a druga osoba potwierdza to jednym przyciskiem **Zgadzam się** – niczego nie wpisuje. Program znajduje urządzenia (dekodery z Enigma2, np. Zgemma, rozpoznaje z nazwy) i otwiera ich panel WWW, SSH, FTP lub pulpit zdalny pod lokalnym adresem `127.77.x.y`. Na dekoderze nic się nie instaluje. Dostęp obejmuje tylko prywatne adresy z tej samej sieci, można go cofnąć w każdej chwili i znika po rozłączeniu. Dla własnych urządzeń można w ustawieniach włączyć dostęp bez pytania (stałe hasło).
+
 **Rozmowy:** czat tekstowy, przesyłanie plików w obie strony, **rozmowa głosowa** i **rozmowa wideo** w trakcie połączenia (każda strona może zadzwonić, druga odbiera albo odrzuca). Na Androidzie po stronie udostępniającej – rozmowa głosowa.
 
 **Ochrona przed oszustwami:** gdy na udostępnianym urządzeniu jest na wierzchu strona lub aplikacja finansowa (bank, BLIK, płatności, przelewy, kryptowaluty – lista w `shared/guard.js`), osoba pomagająca natychmiast traci obraz i sterowanie, zasłonięcie ekranu wyłącza się, a osoba przy urządzeniu widzi ostrzeżenie z przyciskiem **Rozłącz**. Obraz wraca sam po zamknięciu strony; pokazać go wcześniej można dopiero po 10 sekundach namysłu. Wiadomości na czacie ze słowami typu „BLIK”, „przelew”, „pieniądze”, „kod z SMS” wyświetlają się z ostrzeżeniem. Na Windows sprawdzane są tytuły widocznych okien, na Androidzie aplikacje i adresy w przeglądarkach (przez usługę ułatwień dostępu).
@@ -41,11 +43,13 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 - Android: sterowanie wymaga włączenia usługi ułatwień dostępu „Pomoc Zdalna by Paker”. Android pyta o zgodę na nagrywanie ekranu przy każdym połączeniu (na Androidzie 14+ zawsze). Zasłonięcie ekranu i schowek nie są dostępne. Na telewizorze aplikacje sterowane wyłącznie pilotem mogą nie reagować na dotknięcia.
 - Za bardzo restrykcyjnym NAT-em połączenie bezpośrednie może się nie udać — wtedy pomaga własny serwer TURN (Ustawienia › Zaawansowane).
 
+- Urządzenia w sieci: urządzenie pośredniczące musi być w Wi-Fi lub na kablu w tej samej sieci co dekoder. Na macOS i Linuksie adres SSH/FTP jest kopiowany do schowka zamiast otwierania programu.
+
 ## Uruchomienie i budowanie
 - Komputer: `cd desktop && npm install && npm start` (na Windows najpierw zbuduj `helper/PakerInput.exe` z `PakerInput.cs`, jak w workflow)
 - Strona: `./sync.sh` i serwuj folder `web/` (https)
 - Android: `./sync.sh && cd android && gradle assembleDebug` (JDK 17 + Android SDK)
-- Testy: `node tests/test.js`
+- Testy: `node tests/test.js`, `node tests/signal.test.js`, `sudo node tests/lan.test.js`
 - Tłumaczenia: `i18n/*.txt` → `python3 tools/gen-i18n.py`; teksty Androida: `tools/android-strings.py`; instalator: `tools/gen-nsi.py`
 - Ikona i animacja: `python3 art/icon.py`
 

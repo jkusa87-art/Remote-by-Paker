@@ -327,7 +327,8 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
 
     /* ---------- polecenia z interfejsu ---------- */
     fun decide(sid: String, level: Int) = exec.execute { sessions[sid]?.decided(level) }
-    fun setLevel(sid: String, level: Int) = exec.execute { sessions[sid]?.let { it.level = level; it.send(JSONObject().put("t", "level").put("level", level).put("caps", caps(level))); emitSessions() } }
+    fun setLevel(sid: String, level: Int) = exec.execute { sessions[sid]?.let { it.level = level; if (level < 3) it.lanStop(); it.send(JSONObject().put("t", "level").put("level", level).put("caps", caps(level))); emitSessions() } }
+    fun lan(sid: String, ok: Boolean) = exec.execute { sessions[sid]?.let { if (ok || !it.lanOn()) it.lanDecided(ok) else it.lanStop() } }
     fun disconnect(sid: String) = exec.execute { sessions[sid]?.close("local") }
     fun chat(sid: String, s: String) = exec.execute { sessions[sid]?.send(JSONObject().put("t", "chat").put("s", s)) }
     fun sendFile(sid: String, name: String, b64: String) = exec.execute { sessions[sid]?.sendFile(name, Base64.decode(b64, Base64.DEFAULT)) }
@@ -338,7 +339,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
     private fun emitSessions() {
         val a = JSONArray()
         activeSessions = sessions.values.count { it.level > 0 }
-        for (s in sessions.values) if (s.level > 0) a.put(JSONObject().put("sid", s.src).put("name", s.peerName).put("os", s.peerOs).put("level", s.level))
+        for (s in sessions.values) if (s.level > 0) a.put(JSONObject().put("sid", s.src).put("name", s.peerName).put("os", s.peerOs).put("level", s.level).put("lan", s.lanOn()))
         events(JSONObject().put("e", "sessions").put("list", a))
         HostService.sessionsChanged(ctx, sessions.values.filter { it.level > 0 }.map { it.peerName })
     }
@@ -346,7 +347,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
     private fun caps(l: Int): JSONObject {
         val acc = InputService.instance != null
         return JSONObject().put("control", l >= 2 && acc).put("clipboard", false).put("files", l >= 3).put("privacy", false)
-            .put("programs", l >= 3).put("call", JSONObject().put("video", false)).put("guard", acc).put("actions", if (l >= 3) JSONArray(listOf("settings", "lock")) else JSONArray()).put("kind", "android")
+            .put("programs", l >= 3).put("lan", l >= 3).put("call", JSONObject().put("video", false)).put("guard", acc).put("actions", if (l >= 3) JSONArray(listOf("settings", "lock")) else JSONArray()).put("kind", "android")
     }
 
     private fun locked(): Boolean { val now = System.currentTimeMillis(); fails.removeAll { now - it > 600_000 }; return fails.size >= 8 }
@@ -395,7 +396,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
                 override fun onIceCandidatesRemoved(p0: Array<out IceCandidate>?) {}
                 override fun onAddStream(p0: MediaStream?) {}
                 override fun onRemoveStream(p0: MediaStream?) {}
-                override fun onDataChannel(ch: DataChannel) = exec.execute { if (ch.label() == "ctl") bind(ch) }
+                override fun onDataChannel(ch: DataChannel) = exec.execute { if (ch.label() == "ctl") bind(ch) else if (ch.label() == "lan") bindLan(ch) }
                 override fun onRenegotiationNeeded() {}
             }) ?: run { close("error"); return }
             pc!!.setRemoteDescription(object : SdpObserver by sdpNoop {
@@ -434,6 +435,48 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
                 }
             })
         }
+
+        /* ---------- urządzenia w sieci (osobny kanał, osobna zgoda) ---------- */
+        private var lan: LanGate? = null
+        private var lanOk = false
+        private var lanAsked = false
+        private fun bindLan(ch: DataChannel) {
+            if (!lanOk || lan != null) { ch.close(); return }
+            var cache = emptyList<LanGate.Net>(); var at = 0L
+            val g = LanGate({ val now = System.currentTimeMillis(); if (now - at > 5000) { cache = lanNets(ctx); at = now }; cache }, { lanOk && level >= 3 && !guarded && !closed }, { b ->
+                !closed && ch.state() == DataChannel.State.OPEN && ch.send(DataChannel.Buffer(ByteBuffer.wrap(b), true))
+            })
+            lan = g
+            ch.registerObserver(object : DataChannel.Observer {
+                override fun onBufferedAmountChange(p0: Long) {}
+                override fun onStateChange() { if (ch.state() == DataChannel.State.CLOSED) exec.execute { if (lan === g) lan = null; g.close() } }
+                override fun onMessage(b: DataChannel.Buffer) { val x = ByteArray(b.data.remaining()); b.data.get(x); g.onFrame(x) }
+            })
+        }
+        private fun lanRequest() {
+            if (lanAsked) return
+            if (level < 3 || guarded) { lanReply("level"); return }
+            if (lanNets(ctx).isEmpty()) { lanReply("nonet"); return }
+            if (lanOk || (permanent && conf.optBoolean("unattended") && conf.optBoolean("lanAuto"))) { lanAsked = true; lanDecided(true); return }
+            lanAsked = true
+            events(JSONObject().put("e", "lan").put("sid", src).put("name", peerName))
+            HostService.request(ctx, peerName)
+        }
+        fun lanDecided(ok: Boolean) {
+            if (!lanAsked || closed) return
+            lanAsked = false
+            if (!ok || level < 3) { lanReply("denied"); return }
+            lanOk = true
+            val a = JSONArray(); for (n in lanNets(ctx)) a.put(JSONObject().put("ip", n.ip).put("prefix", n.prefix))
+            send(JSONObject().put("t", "lan").put("ok", true).put("nets", a)); emitSessions()
+        }
+        fun lanStop() {
+            val was = lanOk
+            lanOk = false; lanAsked = false; lan?.close(); lan = null
+            if (was && !closed) { lanReply("off"); emitSessions() }
+        }
+        fun lanOn() = lanOk
+        private fun lanReply(why: String) = send(JSONObject().put("t", "lan").put("ok", false).put("why", why))
 
         fun send(m: JSONObject): Boolean {
             val ch = dc ?: return false
@@ -485,6 +528,8 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
                 "action" -> if (level >= 3 && !guarded) send(JSONObject().put("t", "info").put("k", if (Apps.action(ctx, m.optString("a"))) "action-ok" else "action-failed"))
                 "display" -> send(JSONObject().put("t", "display").put("i", 0))
                 "privacy" -> send(JSONObject().put("t", "privacy").put("on", false))
+                "lan-req" -> lanRequest()
+                "lan-stop" -> lanStop()
             }
         }
 
@@ -595,6 +640,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
         fun close(reason: String) {
             if (closed) return
             closed = true
+            lanStop()
             if (deciding) events(JSONObject().put("e", "gone").put("sid", src))
             if (call != null) endCall(true)
             deciding = false
@@ -620,6 +666,18 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
             return hex(mac.doFinal("$nonce|$fpH|$fpC".toByteArray(Charsets.UTF_8)))
         }
         fun eq(a: String, b: String) = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
+
+        /** Sieci lokalne Wi-Fi i kablowe (bez sieci komórkowej i VPN). */
+        @Suppress("DEPRECATION")
+        fun lanNets(ctx: Context): List<LanGate.Net> = try {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            cm.allNetworks.flatMap { n ->
+                val c = cm.getNetworkCapabilities(n)
+                if (c == null || c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) || !(c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))) emptyList()
+                else (cm.getLinkProperties(n)?.linkAddresses ?: emptyList()).filter { it.address is java.net.Inet4Address }
+                    .map { LanGate.Net(it.address.hostAddress ?: "", it.prefixLength) { n.socketFactory.createSocket() } }
+            }.filter { LanGate.isPrivate(it.ip) && it.prefix in 8..30 }.take(3)
+        } catch (_: Exception) { emptyList() }
 
         fun saveDownload(ctx: Context, name: String, bytes: ByteArray): String? {
             val safe = name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]+"), "_").trim().ifEmpty { "plik" }.take(180)

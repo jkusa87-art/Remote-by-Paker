@@ -5,3 +5,7 @@ Pakiety MQTT są ograniczone do 256 KiB (bufor odbiorczy 512 KiB), oczekujące w
 Mechanizmy te ograniczają zużycie pamięci i niektóre błędy wejściowe, ale nie gwarantują odporności na zalewanie ruchu. Nie zmieniono formatu kryptograficznego. Klucz sygnalizacji jest wywodzony z identyfikatora urządzenia, więc nie należy traktować go jako tajemnicy przy znajomości ID; bezpieczeństwo uwierzytelnienia i ochronę przed atakami słownikowymi należy poddać niezależnemu przeglądowi. Nie udostępniaj identyfikatora ani kodu osobom nieupoważnionym.
 
 Testy: `node tests/test.js` i `node tests/signal.test.js`. CI kompiluje również natywnego hosta Androida. Testy nie zastępują prób rzeczywistych sesji przez brokery, VPN, NAT ani testów na urządzeniach.
+
+## Dostęp do urządzeń w sieci
+
+Wymaga pełnego dostępu i osobnej zgody. Strona udostępniająca sama sprawdza każdy adres: tylko IPv4 z zakresów prywatnych, z jej własnej podsieci, bez niej samej, bez nazw domenowych; najwyżej 80 połączeń naraz, z oknem 192 KiB na połączenie. Lokalne adresy tunelu nasłuchują tylko na 127.0.0.0/8 komputera osoby pomagającej, ale są dostępne dla innych programów na tym komputerze do końca połączenia.
