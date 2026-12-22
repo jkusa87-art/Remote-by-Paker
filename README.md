@@ -8,6 +8,7 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 | Linux (AppImage) | `desktop/` | to samo; sterowanie przez `xdotool` (X11) |
 | macOS (Apple Silicon i Intel) | `desktop/` | łączy się z innymi; własny ekran pokazuje bez sterowania |
 | Android i Android TV | `android/` | udostępnia ekran (sterowanie dotykiem przez usługę ułatwień dostępu) i łączy się z innymi |
+| Dekodery Enigma2 (Zgemma i inne) | `enigma/` | udostępnia panel WWW, SSH, FTP i strumienie dekodera (bez obrazu ekranu) |
 | Przeglądarka | `web/` | łączy się z innymi; własny ekran może tylko pokazać (bez sterowania) |
 
 ## Jak to działa
@@ -22,6 +23,8 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 **Zasłonięcie ekranu (Windows):** osoba pomagająca może wygasić monitor drugiej osoby, a sama nadal widzi pulpit (np. gdy loguje się do swoich kont albo wpisuje hasło). Osoba przy komputerze widzi komunikat i pasek z przyciskami **Odsłoń ekran** i **Rozłącz**, a skrót **Ctrl+Alt+Shift+U** zawsze odsłania ekran.
 
 **Urządzenia w sieci (dekoder, router, inny komputer):** telefon, telewizor z Androidem albo komputer drugiej osoby może być bramą do jej sieci domowej. Osoba pomagająca (w programie na komputer, przy pełnym dostępie) klika ikonę sieci na pasku, a druga osoba potwierdza to jednym przyciskiem **Zgadzam się** – niczego nie wpisuje. Program znajduje urządzenia (dekodery z Enigma2, np. Zgemma, rozpoznaje z nazwy) i otwiera ich panel WWW, SSH, FTP lub pulpit zdalny pod lokalnym adresem `127.77.x.y`. Na dekoderze nic się nie instaluje. Dostęp obejmuje tylko prywatne adresy z tej samej sieci, można go cofnąć w każdej chwili i znika po rozłączeniu. Dla własnych urządzeń można w ustawieniach włączyć dostęp bez pytania (stałe hasło).
+
+**Wtyczka na dekodery Enigma2 (`enigma/`):** działa na Zgemmie i innych dekoderach z Enigma2 (procesory ARM i MIPS). Dekoder ma stałe ID i hasło, sam startuje po włączeniu i łączy się bez telefonu, komputera i przekierowania portów. Instalacja: przycisk **Zainstaluj wtyczkę** przy dekoderze na liście urządzeń w sieci albo pakiet `Remote-Enigma2.ipk` z wydania. Na telewizorze (Menu › Wtyczki) widać ID, hasło i stan; pilotem można wyłączyć dostęp, zmienić hasło i dołączyć inne urządzenia z sieci (domyślnie dostępny jest tylko dekoder). Połączenie jest pokazywane na ekranie telewizora.
 
 **Rozmowy:** czat tekstowy, przesyłanie plików w obie strony, **rozmowa głosowa** i **rozmowa wideo** w trakcie połączenia (każda strona może zadzwonić, druga odbiera albo odrzuca). Na Androidzie po stronie udostępniającej – rozmowa głosowa.
 
@@ -45,11 +48,14 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 
 - Urządzenia w sieci: urządzenie pośredniczące musi być w Wi-Fi lub na kablu w tej samej sieci co dekoder. Na macOS i Linuksie adres SSH/FTP jest kopiowany do schowka zamiast otwierania programu.
 
+- Dekoder: nowy obraz systemu (flash) usuwa wtyczkę. Pierwsza instalacja wymaga dostępu do SSH dekodera i jego hasła.
+
 ## Uruchomienie i budowanie
 - Komputer: `cd desktop && npm install && npm start` (na Windows najpierw zbuduj `helper/PakerInput.exe` z `PakerInput.cs`, jak w workflow)
 - Strona: `./sync.sh` i serwuj folder `web/` (https)
 - Android: `./sync.sh && cd android && gradle assembleDebug` (JDK 17 + Android SDK)
-- Testy: `node tests/test.js`, `node tests/signal.test.js`, `sudo node tests/lan.test.js`
+- Testy: `node tests/test.js`, `node tests/signal.test.js`, `sudo node tests/lan.test.js`, `node tests/lanrun.test.js`, `cd enigma && go test .`
+- Wtyczka na dekodery: `enigma/build.sh 1.5.0` → `enigma/dist/paker-remote.ipk`
 - Tłumaczenia: `i18n/*.txt` → `python3 tools/gen-i18n.py`; teksty Androida: `tools/android-strings.py`; instalator: `tools/gen-nsi.py`
 - Ikona i animacja: `python3 art/icon.py`
 

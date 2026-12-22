@@ -2,13 +2,14 @@
    Okno główne pokazuje wspólny interfejs (app/). Proces główny daje mu: listę ekranów do przechwycenia,
    wstrzykiwanie myszy i klawiatury (Windows: PakerInput.exe, Linux: xdotool), zasłonięcie ekranu,
    pasek sesji, listę programów, akcje systemowe i zapis plików. */
-const { app, nativeTheme, BrowserWindow, ipcMain, Menu, shell, desktopCapturer, screen, clipboard, session, globalShortcut } = require('electron');
+const { app, nativeTheme, BrowserWindow, ipcMain, Menu, shell, desktopCapturer, screen, clipboard, session, globalShortcut, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const cp = require('child_process');
 const VK = require('./vk.js');
 const { Lan, nets: lanNets } = require('./lan.js');
+const LR = require('./lanrun.js');
 
 let win = null, bar = null, curDisplay = null, helper = null, lang = 'en';
 const covers = new Map();
@@ -231,20 +232,29 @@ const LAN_OPS = ['connect', 'write', 'deliver', 'ack', 'close', 'finish', 'stopL
 ipcMain.on('lan', (e, op, ...a) => { if (LAN_OPS.includes(op)) lan[op](...a); });
 ipcMain.handle('lanListen', (e, host, port) => lan.listen(String(host), Number(port)).catch(() => null));
 /* otwiera lokalny adres tunelu w odpowiednim programie; false = tego systemu nie obsługujemy, interfejs pokaże adres */
+const run = (r) => new Promise((res) => {
+  if (!r) { res(false); return; }
+  try { const p = cp.spawn(r[0], r[1], Object.assign({ detached: true, stdio: 'ignore' }, r[2])); p.on('error', () => res(false)); p.on('spawn', () => { p.unref(); res(true); }); } catch { res(false); }
+});
 ipcMain.handle('lanRun', async (e, kind, at, port, user, alias) => {
   at = String(at); port = Number(port); user = String(user || 'root');
-  if (!/^127(\.\d{1,3}){3}$/.test(at) || !(port > 0 && port < 65536) || !/^[A-Za-z0-9._-]{1,32}$/.test(user) || user[0] === '-') return false;
-  const run = (f, args, o) => new Promise((res) => { try { const p = cp.spawn(f, args, Object.assign({ detached: true, stdio: 'ignore' }, o)); p.on('error', () => res(false)); p.on('spawn', () => { p.unref(); res(true); }); } catch { res(false); } });
-  if (kind === 'http' || kind === 'https') { await shell.openExternal(`${kind}://${at}:${port}/`); return true; }
-  if (!isWin) return false;
-  if (kind === 'ftp') return run('explorer.exe', [`ftp://${user}@${at}:${port}/`]);
-  if (kind === 'rdp') return run('mstsc.exe', [`/v:${at}:${port}`]);
-  if (kind === 'ssh') {
-    /* klucz serwera zapamiętywany pod nazwą urządzenia, a nie lokalnego adresu – ten bywa wspólny dla różnych sieci */
-    const al = String(alias || '').replace(/[^A-Za-z0-9.-]/g, '').slice(0, 60) || 'paker';
-    return run('cmd.exe', ['/d', '/c', `start "SSH" cmd /k ssh -o HostKeyAlias=${al} -o HostKeyAlgorithms=+ssh-rsa -p ${port} ${user}@${at}`], { windowsVerbatimArguments: true, windowsHide: true });
-  }
-  return false;
+  if (kind === 'http' || kind === 'https') { if (!/^127(\.\d{1,3}){3}$/.test(at) || !(port > 0 && port < 65536)) return false; await shell.openExternal(`${kind}://${at}:${port}/`); return true; }
+  return isWin ? run(LR.windows(kind, at, port, user, alias)) : false;
+});
+/* wtyczka na dekoder: true = okno instalacji otwarte, napis = polecenie do wklejenia w terminalu, false = błąd */
+ipcMain.handle('lanInstall', async (e, at, port, user, alias) => {
+  const ipk = app.isPackaged ? path.join(process.resourcesPath, 'paker-remote.ipk') : path.join(__dirname, '..', 'enigma', 'dist', 'paker-remote.ipk');
+  at = String(at); port = Number(port); user = String(user || 'root');
+  return isWin ? run(LR.windowsInstall(ipk, at, port, user, alias)) : LR.shellInstall(ipk, at, port, user, alias) || false;
+});
+
+/* ---------------- zapamiętane hasła: szyfrowane kontem użytkownika systemu (DPAPI, Pęk kluczy, libsecret) ---------------- */
+const canSave = () => { try { return safeStorage.isEncryptionAvailable() && !(isLinux && safeStorage.getSelectedStorageBackend() === 'basic_text'); } catch { return false; } };
+ipcMain.handle('secret', (e, op, v) => {
+  try {
+    if (!canSave()) return '';
+    return op === 'enc' ? safeStorage.encryptString(String(v)).toString('base64') : safeStorage.decryptString(Buffer.from(String(v), 'base64'));
+  } catch { return ''; }
 });
 
 /* ---------------- IPC ---------------- */
@@ -252,6 +262,7 @@ ipcMain.on('sync', (e, k, v) => {
   if (k === 'hostname') e.returnValue = os.hostname();
   else if (k === 'platform') e.returnValue = process.platform;
   else if (k === 'version') e.returnValue = app.getVersion();
+  else if (k === 'canSave') e.returnValue = canSave();
   else if (k === 'lanNets') e.returnValue = lanNets();
   else if (k === 'canControl') e.returnValue = canControl();
   else if (k === 'clipRead') e.returnValue = clipboard.readText();

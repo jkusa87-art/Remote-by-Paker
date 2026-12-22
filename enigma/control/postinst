@@ -1,0 +1,20 @@
+#!/bin/sh
+[ -n "$D" ] && exit 1
+ok=
+for a in arm mipsel; do
+	f=/usr/lib/enigma2/python/Plugins/Extensions/PakerRemote/bin/$a.gz
+	[ -f $f ] || continue
+	gunzip -c $f > /usr/bin/paker-remote.new 2>/dev/null && chmod 755 /usr/bin/paker-remote.new \
+		&& /usr/bin/paker-remote.new version >/dev/null 2>&1 && mv -f /usr/bin/paker-remote.new /usr/bin/paker-remote && ok=1 && break
+done
+rm -f /usr/bin/paker-remote.new
+rm -f /usr/lib/enigma2/python/Plugins/Extensions/PakerRemote/bin/arm.gz /usr/lib/enigma2/python/Plugins/Extensions/PakerRemote/bin/mipsel.gz
+if [ -z "$ok" ]; then
+	echo "Paker Remote: procesor nieobslugiwany albo brak miejsca / unsupported CPU or no free space"
+	exit 1
+fi
+/usr/bin/paker-remote init
+if command -v update-rc.d >/dev/null 2>&1; then update-rc.d paker-remote defaults 90 >/dev/null 2>&1
+else for r in 2 3 4 5; do [ -d /etc/rc$r.d ] && ln -sf ../init.d/paker-remote /etc/rc$r.d/S90paker-remote; done; fi
+/etc/init.d/paker-remote start
+exit 0

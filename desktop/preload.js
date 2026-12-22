@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('paker', {
   uninstall: (id) => ipcRenderer.invoke('uninstall', id),
   action: (a) => ipcRenderer.invoke('action', a),
   saveFile: (name, bytes) => ipcRenderer.invoke('saveFile', name, bytes),
+  canSave: () => sync('canSave'),
+  secret: (op, v) => ipcRenderer.invoke('secret', op, v),
   lan: {
     nets: () => sync('lanNets'),
     connect: (key, host, port) => ipcRenderer.send('lan', 'connect', key, host, port),
@@ -30,6 +32,7 @@ contextBridge.exposeInMainWorld('paker', {
     stopLocal: () => ipcRenderer.send('lan', 'stopLocal'),
     listen: (host, port) => ipcRenderer.invoke('lanListen', host, port),
     run: (kind, at, port, user, alias) => ipcRenderer.invoke('lanRun', kind, at, port, user, alias),
+    install: (at, port, user, alias) => ipcRenderer.invoke('lanInstall', at, port, user, alias),
     on: (cb) => ipcRenderer.on('lan', (e, type, key, v) => cb(type, key, v)),
   },
   attention: () => ipcRenderer.send('attention'),

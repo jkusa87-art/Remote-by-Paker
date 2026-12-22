@@ -10,6 +10,12 @@ WebRTC (Android: io.getstream:stream-webrtc-android) – BSD 3-Clause (WebRTC pr
   https://webrtc.googlesource.com/src  https://github.com/GetStream/webrtc-android
 OkHttp (Android) – Apache License 2.0 – Copyright Square, Inc.
 AndroidX WebKit (Android) – Apache License 2.0 – The Android Open Source Project
+Wtyczka na dekodery Enigma2:
+  Pion WebRTC i biblioteki pion/* – MIT License – Copyright The Pion community  https://github.com/pion
+  gorilla/websocket – BSD 2-Clause – Copyright The Gorilla WebSocket Authors  https://github.com/gorilla/websocket
+  google/uuid – BSD 3-Clause – Copyright Google Inc.; wlynxg/anet – BSD 3-Clause
+  Go i golang.org/x/* – BSD 3-Clause – Copyright The Go Authors  https://go.dev/LICENSE
+  Lista urzędów certyfikacji Mozilli (x509roots) – Mozilla Public License 2.0
 
 Pełne teksty licencji MIT i Apache 2.0: https://opensource.org/licenses/MIT , https://www.apache.org/licenses/LICENSE-2.0
 "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.

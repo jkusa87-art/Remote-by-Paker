@@ -9,3 +9,7 @@ Testy: `node tests/test.js` i `node tests/signal.test.js`. CI kompiluje równie�
 ## Dostęp do urządzeń w sieci
 
 Wymaga pełnego dostępu i osobnej zgody. Strona udostępniająca sama sprawdza każdy adres: tylko IPv4 z zakresów prywatnych, z jej własnej podsieci, bez niej samej, bez nazw domenowych; najwyżej 80 połączeń naraz, z oknem 192 KiB na połączenie. Lokalne adresy tunelu nasłuchują tylko na 127.0.0.0/8 komputera osoby pomagającej, ale są dostępne dla innych programów na tym komputerze do końca połączenia.
+
+## Wtyczka na dekodery
+
+Działa bez potwierdzania, dlatego hasło jest losowe i ma 12 znaków (ok. 59 bitów), a po 8 złych próbach logowanie jest blokowane na 10 minut. Hasło leży w `/etc/enigma2/paker-remote.json` (tylko root) i nie jest wysyłane. Domyślnie dostępny jest wyłącznie sam dekoder. Program działa jako root, więc kto zna ID i hasło, dociera do usług dekodera – same usługi (SSH, panel WWW) nadal pytają o swoje hasło, o ile jest ustawione. Zapamiętane hasła w programie na komputer są szyfrowane kontem użytkownika systemu.

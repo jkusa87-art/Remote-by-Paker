@@ -42,7 +42,7 @@
   }
   const signalUrl = () => cfg.signal || R.DEFAULTS.signal;
   const myOs = desktop ? (window.paker.platform ? window.paker.platform() : 'desktop') : android ? (isTv ? 'androidtv' : 'android') : 'web';
-  const OS_NAME = { win32: 'Windows', linux: 'Linux', darwin: 'macOS', android: 'Android', androidtv: 'Android TV', web: T('przeglądarka') };
+  const OS_NAME = { win32: 'Windows', linux: 'Linux', darwin: 'macOS', android: 'Android', androidtv: 'Android TV', enigma2: 'Enigma2', web: T('przeglądarka') };
   const LVL = { 1: T('Tylko podgląd'), 2: T('Sterowanie'), 3: T('Pełny dostęp') };
   const LVL_DESC = {
     1: T('Widzi ekran, ale niczego nie kliknie.'),
@@ -118,6 +118,7 @@
             <div class="seg" id="wantSeg" role="radiogroup">${[1, 2, 3].map((l) => `<button type="button" role="radio" data-l="${l}">${LVL[l]}</button>`).join('')}</div>
             <small class="muted" id="wantDesc"></small>
           </div>
+          <label class="chk" id="saveRow" hidden><input type="checkbox" id="cSave"> <span>${T('Zapamiętaj hasło na tym komputerze')}</span></label>
           <div class="cbtns"><button class="btn pri wide" id="conBtn" type="submit">${IC.plug} ${T('Połącz')}</button>
           <button class="btn wide" id="scanQr" type="button">${IC.scan} ${T('Zeskanuj kod QR')}</button></div>
         </form>
@@ -688,7 +689,7 @@
     const shown = recentOpen ? list : list.slice(0, 3);
     ul.innerHTML = shown.length ? shown.map((r, i) => `<li><button class="rc" data-i="${i}"><b>${r.fav ? '★ ' : ''}${esc(r.alias || r.name || R.fmtId(r.id))}</b><small>${esc(R.fmtId(r.id))}${r.os ? ' · ' + esc(OS_NAME[r.os] || r.os) : ''}</small></button><button class="ibtn sm" data-fav="${i}" title="${T('Przypnij na górze')}">${r.fav ? '★' : '☆'}</button><button class="ibtn sm" data-ren="${i}" title="${T('Zmień nazwę')}">✎</button><button class="ibtn sm" data-del="${i}" title="${T('Usuń z listy')}">${IC.x}</button></li>`).join('') : `<li class="empty muted">${T('Tu pojawią się urządzenia, z którymi się łączysz.')}</li>`;
     const more = $('#recentMore'); more.hidden = list.length <= 3; more.textContent = recentOpen ? T('Pokaż mniej') : T('Pokaż więcej');
-    $$('[data-i]', ul).forEach((b) => b.onclick = () => { const r = list[Number(b.dataset.i)]; $('#cId').value = R.fmtId(r.id); $('#cPw').value = ''; $('#cPw').focus(); });
+    $$('[data-i]', ul).forEach((b) => b.onclick = () => { openRecent(shown[Number(b.dataset.i)]); });
     const save = () => store.set('recent', store.get('recent', []).map((x) => { const y = list.find((q) => q.id === x.id); return y || x; }));
     $$('[data-fav]', ul).forEach((b) => b.onclick = () => { const r = shown[Number(b.dataset.fav)]; r.fav = !r.fav; save(); renderRecent(); });
     $$('[data-ren]', ul).forEach((b) => b.onclick = async () => {
@@ -704,10 +705,24 @@
   }
   $('#recentMore').onclick = () => { recentOpen = !recentOpen; renderRecent(); };
   renderRecent();
+  /* zapamiętane hasło: jedno kliknięcie na liście łączy od razu */
+  const canSave = !!(desktop && window.paker.canSave && window.paker.canSave());
+  $('#saveRow').hidden = !canSave;
+  async function openRecent(r) {
+    $('#cId').value = R.fmtId(r.id); $('#cPw').value = ''; $('#cSave').checked = !!r.enc;
+    const pw = r.enc && canSave ? await window.paker.secret('dec', r.enc) : '';
+    if (pw) connectTo(r.id, pw, r.os === 'enigma2' ? 3 : cfg.want || 2, true); else $('#cPw').focus();
+  }
+  async function keepPassword(id, pw, keep) {
+    const enc = keep && canSave ? await window.paker.secret('enc', pw) : '';
+    const list = store.get('recent', []), r = list.find((x) => x.id === id); if (!r) return;
+    if (enc) r.enc = enc; else delete r.enc;
+    store.set('recent', list); renderRecent();
+  }
   function remember(id, name, os) {
     const list = store.get('recent', []).filter((r) => r.id !== id);
     const prev = store.get('recent', []).find((r) => r.id === id) || {};
-    list.unshift({ id, name, os, t: Date.now(), alias: prev.alias, fav: prev.fav }); store.set('recent', list.slice(0, 50)); renderRecent();
+    list.unshift({ id, name, os, t: Date.now(), alias: prev.alias, fav: prev.fav, enc: prev.enc }); store.set('recent', list.slice(0, 50)); renderRecent();
   }
 
   $('#conForm').addEventListener('submit', (e) => {
@@ -716,7 +731,7 @@
     if (id.length !== 9) { toast(T('ID ma 9 cyfr.')); $('#cId').focus(); return; }
     if (id === cfg.id) { toast(T('To jest ID tego urządzenia.')); return; }
     if (!pw) { $('#cPw').focus(); return; }
-    connectTo(id, pw, cfg.want || 2);
+    connectTo(id, pw, cfg.want || 2, $('#cSave').checked);
   });
 
   /* ====================== sesja sterowania ====================== */
@@ -735,7 +750,7 @@
   let C = null; let fit = true; let lastMove = 0; let pendingMove = null; let cur = { x: 0.5, y: 0.5 };
   const vid = $('#vid'), wrap = $('#vwrap');
 
-  function connectTo(id, pw, want) {
+  function connectTo(id, pw, want, keep) {
     if (C) C.close('local');
     const c = C = new R.Controller({ signal: signalUrl(), ice: iceServers(), target: id, password: pw, want, name: cfg.name || T('(bez nazwy)'), os: myOs });
     $('#home').hidden = true; $('#view').hidden = false; document.body.classList.add('inview');
@@ -745,7 +760,13 @@
     c.on('phase', (p) => { $('#vmsg').textContent = { signal: T('Łączenie…'), peer: T('Szukam urządzenia…'), auth: T('Sprawdzanie hasła…'), wait: T('Czekam, aż druga osoba zaakceptuje połączenie…') }[p] || ''; });
     c.on('accepted', (m) => {
       $('#vName').textContent = (c.peerName || R.fmtId(id)); $('#vmsg').textContent = T('Uruchamianie obrazu…');
-      remember(id, c.peerName, c.peerOs); toolbar(); wrap.focus();
+      remember(id, c.peerName, c.peerOs); if (keep !== undefined) keepPassword(id, pw, keep); toolbar(); wrap.focus();
+      if (isBox(c)) { /* dekoder z wtyczką: bez obrazu, od razu lista usług */
+        const can = desktop && window.paker.lan;
+        $('#vmsg').textContent = can ? T('Dekoder połączony. Jego usługi otworzysz ikoną sieci na pasku.') : T('Dekoder połączony, ale jego usługi otworzysz tylko w programie na komputer.');
+        if (can) $('#vLan').click();
+        return;
+      }
       if (m.level < want) toast(T('Druga osoba przyznała mniejszy dostęp: {l}', { l: LVL[m.level] }), 5000);
     });
     c.on('level', (m) => { toolbar(); toast(T('Zmieniono poziom dostępu: {l}', { l: LVL[m.level] }), 4000); });
@@ -777,13 +798,15 @@
     c.connect();
   }
 
+  const isBox = (c) => !!(c && c.caps && c.caps.kind === 'enigma');
   function toolbar() {
     const c = C; if (!c) return;
+    for (const s of ['#vRec', '#vShot', '#vFit', '#vFull']) $(s).hidden = isBox(c);
     const caps = c.caps || {}, L = c.level || 0, isAnd = /android/.test(c.peerOs || '');
     $('#vLevel').textContent = L ? LVL[L] + (c.paused ? ' · ' + T('sterowanie wstrzymane') : '') : '';
     $('#vAnd').hidden = !(L >= 2 && isAnd && caps.control);
     $('#vKeys').hidden = !(L >= 2 && caps.control);
-    $('#vQual').hidden = !(c.level >= 1);
+    $('#vQual').hidden = !(c.level >= 1) || isBox(c);
     $('#vPad').hidden = !(L >= 2 && caps.control && touchDev);
     syncPad();
     $('#vClip').hidden = !(L >= 2 && caps.clipboard);
@@ -794,7 +817,7 @@
     $('#vLan').hidden = !(L >= 3 && caps.lan);
     $('#vLan').classList.toggle('on', !!(c.lan && c.lan.cl));
     $('#vTools').hidden = !(L >= 3 && (caps.programs || (caps.actions || []).length));
-    $('#vChat').hidden = !L;
+    $('#vChat').hidden = !L || isBox(c);
     $('#vCallA').hidden = !(L && caps.call);
     $('#vCallV').hidden = !(L && caps.call && caps.call.video);
     if (!c.guarded) $('#vguard').hidden = true;
@@ -934,6 +957,7 @@
       lanEnd(c); toolbar(); toast(why, 6000); return;
     }
     if (l.cl) return;
+    l.self = !!m.self; l.all = !m.self || !!m.all;
     l.nets = (Array.isArray(m.nets) ? m.nets : []).filter((n) => n && N.isPrivate(n.ip) && n.prefix >= 8 && n.prefix <= 30).slice(0, 3);
     const dc = c.pc.createDataChannel('lan', { ordered: true });
     dc.onopen = () => { if (c.lan !== l) return; l.cl = new N.Client(dc); toolbar(); lanScan(c); };
@@ -942,7 +966,8 @@
   async function lanScan(c) {
     const l = c.lan; if (!l || !l.cl || l.state === 'scan') return;
     l.state = 'scan'; l.p = 0; lanDraw(c);
-    await l.cl.scan(l.nets, (p) => { l.p = p; const b = $('#lanP'); if (b) b.value = p; }, (d) => { lanPut(l, d); lanDraw(c); });
+    if (l.self) for (const n of l.nets) { const d = await l.cl.inspect(n.ip); if (d.ports.length) { d.kind = 'enigma'; d.name = d.name || c.peerName; lanPut(l, d); lanDraw(c); break; } }
+    if (l.all) await l.cl.scan(l.nets, (p) => { l.p = p; const b = $('#lanP'); if (b) b.value = p; }, (d) => { lanPut(l, d); lanDraw(c); });
     if (c.lan === l) { l.state = 'done'; lanDraw(c); }
   }
   function lanPut(l, d) { l.devs = l.devs.filter((x) => x.ip !== d.ip).concat(d); const n = (x) => x.ip.split('.').reduce((a, b) => a * 256 + Number(b), 0); l.devs.sort((a, b) => (b.kind === 'enigma') - (a.kind === 'enigma') || n(a) - n(b)); }
@@ -957,7 +982,7 @@
       $('#lanAgain', d).onclick = () => lanScan(c);
       $('#lanForm', d).onsubmit = async (e) => {
         e.preventDefault(); const ip = $('#lanIp', d).value.trim(); if (!l.cl) return;
-        if (!N.allowed(ip, l.nets)) { toast(T('Ten adres jest spoza sieci drugiej osoby.'), 4000); return; }
+        if (!N.allowed(ip, l.nets) && !(l.self && l.nets.some((n) => n.ip === ip))) { toast(T('Ten adres jest spoza sieci drugiej osoby.'), 4000); return; }
         const dev = await l.cl.inspect(ip);
         if (!dev.alive) { toast(T('To urządzenie nie odpowiada.'), 4000); return; }
         lanPut(l, dev); lanDraw(c);
@@ -979,12 +1004,21 @@
       if (has(3389)) add('rdp', 3389, T('Pulpit zdalny'));
       if (has(23)) add('addr', 23, 'Telnet');
       if (has(5900)) add('addr', 5900, 'VNC');
+      if (d.kind === 'enigma' && has(22) && !isBox(c)) add('install', 22, T('Zainstaluj wtyczkę'));
       return `<li><div><b>${esc(d.name || KIND[d.kind] || T('Urządzenie'))}</b><small>${esc(d.ip)}${d.kind && d.name ? ' · ' + KIND[d.kind] : ''}</small></div><span class="lanb">${b.join('')}</span></li>`;
     }).join('');
     $$('[data-k]', ul).forEach((el) => { el.onclick = () => lanOpen(c, l.devs[Number(el.dataset.i)], el.dataset.k, Number(el.dataset.p), win); });
   }
   async function lanOpen(c, d, kind, port, win) {
     const io = window.paker.lan;
+    if (kind === 'install') {
+      const r = await io.listen(d.ip, port); if (!r) { toast(T('Nie udało się otworzyć połączenia.'), 4000); return; }
+      const u = c.lan && c.lan.user || 'root';
+      const go = await modal(`<h3>${T('Zainstaluj wtyczkę')}</h3><p>${T('Otworzy się okno z pytaniem o hasło dekodera ({u}). Po instalacji zobaczysz w nim ID i hasło – zapisz je. Od tej pory połączysz się z dekoderem bez telefonu.', { u: esc(u) })}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="1">${T('Zainstaluj')}</button></div>`);
+      if (go && C === c) { const x = await io.install(r.at, r.port, u, cAlias(c, d)); if (typeof x === 'string') { await copy(x); toast(T('Skopiowano polecenie instalacji – wklej je w terminalu.'), 8000); } else if (!x) toast(T('Nie udało się.')); }
+      if (C === c && c.lan) lanShow(c);
+      return;
+    }
     /* wszystkie porty urządzenia naraz – panel dekodera odsyła np. do podglądu kanału na 8001 */
     for (const p of new Set(d.ports.concat(d.kind === 'enigma' ? [8001, 8002] : []))) if (p !== port) await io.listen(d.ip, p);
     const r = await io.listen(d.ip, port);

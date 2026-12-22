@@ -11,6 +11,29 @@ on:
 permissions:
   contents: write
 jobs:
+  enigma:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Znacznik wydania
+        shell: bash
+        run: |
+          T="${{ inputs.tag || github.ref_name }}"; T="${T#wydaj-}"
+          echo "TAG=$T" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: enigma/go.mod, cache-dependency-path: enigma/go.sum }
+      - name: Wtyczka na dekodery Enigma2 (ARM i MIPS)
+        run: |
+          V="${TAG#v}"
+          case "$V" in [0-9]*) ;; *) V=0.0.0;; esac
+          (cd enigma && go vet . && go test .)
+          enigma/build.sh "$V"
+          cp enigma/dist/paker-remote.ipk Remote-Enigma2.ipk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ready-5
+          if-no-files-found: error
+          path: Remote-Enigma2.ipk
   android:
     runs-on: ubuntu-latest
     steps:
@@ -55,6 +78,7 @@ jobs:
           path: Remote-Android.apk
   desktop-linux:
     runs-on: ubuntu-latest
+    needs: enigma
     steps:
       - name: Znacznik wydania
         shell: bash
@@ -62,6 +86,11 @@ jobs:
           T="${{ inputs.tag || github.ref_name }}"; T="${T#wydaj-}"
           echo "TAG=$T" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: ready-5, path: enigma/dist }
+      - name: Wtyczka na dekoder w paczce programu
+        shell: bash
+        run: mv enigma/dist/Remote-Enigma2.ipk enigma/dist/paker-remote.ipk
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Testy
@@ -84,6 +113,7 @@ jobs:
           path: desktop/dist/Remote-Linux.AppImage
   desktop-windows:
     runs-on: windows-latest
+    needs: enigma
     steps:
       - name: Znacznik wydania
         shell: bash
@@ -91,6 +121,11 @@ jobs:
           T="${{ inputs.tag || github.ref_name }}"; T="${T#wydaj-}"
           echo "TAG=$T" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: ready-5, path: enigma/dist }
+      - name: Wtyczka na dekoder w paczce programu
+        shell: bash
+        run: mv enigma/dist/Remote-Enigma2.ipk enigma/dist/paker-remote.ipk
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Wersja z tagu wydania
@@ -129,6 +164,7 @@ jobs:
             Remote-Setup-*.exe
   desktop-mac:
     runs-on: macos-latest
+    needs: enigma
     steps:
       - name: Znacznik wydania
         shell: bash
@@ -136,6 +172,11 @@ jobs:
           T="${{ inputs.tag || github.ref_name }}"; T="${T#wydaj-}"
           echo "TAG=$T" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: ready-5, path: enigma/dist }
+      - name: Wtyczka na dekoder w paczce programu
+        shell: bash
+        run: mv enigma/dist/Remote-Enigma2.ipk enigma/dist/paker-remote.ipk
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Wersja z tagu wydania
@@ -162,7 +203,7 @@ jobs:
 
   publish-complete:
     runs-on: ubuntu-latest
-    needs: [android, desktop-linux, desktop-windows, desktop-mac]
+    needs: [enigma, android, desktop-linux, desktop-windows, desktop-mac]
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'wydaj-v')
     env:
       GH_TOKEN: ${{ github.token }}
@@ -182,7 +223,7 @@ jobs:
           tag="${REQUESTED:-${GITHUB_REF_NAME#wydaj-}}"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           v="${tag#v}"
-          for f in Remote-Windows.exe Remote-Android.apk Remote-Linux.AppImage Remote-macOS-AppleSilicon.dmg Remote-macOS-Intel.dmg Remote-Setup-$v.exe; do test -s "$f"; done
+          for f in Remote-Windows.exe Remote-Android.apk Remote-Linux.AppImage Remote-macOS-AppleSilicon.dmg Remote-macOS-Intel.dmg Remote-Setup-$v.exe Remote-Enigma2.ipk; do test -s "$f"; done
           prev=$(gh release view --json tagName --jq .tagName)
           [[ "$prev" != "$tag" && "$(printf '%s\n' "$prev" "$tag" | sort -V | tail -1)" == "$tag" ]]
           apk=Remote-Android.apk

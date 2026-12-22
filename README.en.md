@@ -19,6 +19,9 @@ The level can be changed during the session and the connection can be ended at a
 ## Devices on the network
 The other person's phone, Android TV or computer can act as a gateway to their home network. With full access, the helper (computer version) clicks the network icon and the other person taps **I agree** – nothing to type. The app finds devices (Enigma2 receivers such as Zgemma are recognised by name) and opens their web panel, SSH, FTP or remote desktop at a local `127.77.x.y` address. Nothing is installed on the receiver. Only private addresses on the same network are reachable; access can be withdrawn at any time and ends with the connection.
 
+## Enigma2 receiver plugin
+`enigma/` runs on Zgemma and other Enigma2 receivers (ARM and MIPS). The receiver gets a permanent ID and password, starts on boot and can be reached without a phone, computer or port forwarding. Install it with **Install plugin** next to the receiver in the device list, or with `Remote-Enigma2.ipk` from the release. On the TV (Menu › Plugins) you see the ID, password and status; the remote control can turn access off, change the password or add other network devices (by default only the receiver is reachable). Connections are announced on the TV. Reflashing the image removes the plugin.
+
 ## Calls and scam protection
 Text chat, file transfer both ways, **voice and video calls** during a session. When a banking/payment/crypto site or app is in front on the shared device, the helper instantly loses picture and control, screen blanking is switched off and the person at the device gets a warning with a **Disconnect** button. Chat messages with words like “BLIK”, “transfer”, “money”, “SMS code” are shown with a warning.
 
