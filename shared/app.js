@@ -92,7 +92,6 @@
     <div class="sp"></div>
     <select id="lang" class="langsel" data-notr aria-label="${T('Język')}">${Object.keys(I.NAMES).map((c) => `<option value="${c}"${c === LANG ? ' selected' : ''}>${I.NAMES[c]}</option>`).join('')}</select>
     <button class="ibtn" id="setBtn" title="${T('Ustawienia')}" aria-label="${T('Ustawienia')}">${IC.gear}</button>
-    <span data-theme-slot></span>
   </header>
   <main id="home">
     <section class="card" id="me">
@@ -176,6 +175,9 @@
   <div class="toast" id="toast" hidden></div>`;
 
   if (android) $('#hlogo').hidden = false;
+  /* jedna zębatka: standardowe okno ustawień ma przycisk „Ustawienia programu” */
+  window.PakerMoreSettings = () => $('#setBtn').click();
+  const gear = () => document.documentElement.classList.toggle('has-gear', !!$('#paker-settings')); gear(); new MutationObserver(gear).observe(document.body, { childList: true, subtree: true });
   $('#lang').addEventListener('change', (e) => { store.set('lang', e.target.value); try { localStorage.setItem('paker-lang', e.target.value); } catch (x) { /* nic */ } location.reload(); });
   /* animowana ikona w środku okna (jak w całej rodzinie Paker) */
   const anim = new Image(); anim.onload = () => { $('#heroImg').src = anim.src; }; anim.src = 'icon-anim.webp';
