@@ -1,0 +1,33 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          paker-remote
+# Required-Start:    $network $remote_fs
+# Required-Stop:     $network
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: Pomoc Zdalna by Paker
+### END INIT INFO
+BIN=/usr/bin/paker-remote
+PID=/var/run/paker-remote.pid
+running() { [ -s $PID ] && P=$(cat $PID) && [ -d /proc/$P ] && grep -q paker-remote /proc/$P/cmdline 2>/dev/null; }
+start() {
+	running && return 0
+	[ -x $BIN ] || return 1
+	$BIN >/dev/null 2>&1 </dev/null &
+	echo $! > $PID
+}
+stop() {
+	if running; then
+		kill "$P" 2>/dev/null
+		for i in 1 2 3 4 5; do [ -d /proc/$P ] || break; sleep 1; done
+		[ -d /proc/$P ] && kill -9 "$P" 2>/dev/null
+	fi
+	rm -f /var/run/paker-remote.pid
+}
+case "$1" in
+start) start ;;
+stop) stop ;;
+restart|reload|force-reload) stop; start ;;
+status) running && echo "running" || { echo "stopped"; exit 1; } ;;
+*) echo "$0 {start|stop|restart|status}"; exit 1 ;;
+esac

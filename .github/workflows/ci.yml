@@ -2,7 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, diag-mod]
 permissions:
   contents: read
 jobs:
@@ -16,6 +16,22 @@ jobs:
       - run: node tests/test.js
       - run: node tests/signal.test.js
       - run: sudo "$(which node)" tests/lan.test.js
+      - run: node tests/lanrun.test.js
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/lanrun.test.js
+  enigma:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: enigma/go.mod, cache: false }
+      - run: cd enigma && go mod tidy && echo MOD:$(base64 -w0 go.mod) && echo SUM:$(gzip -9c go.sum | base64 -w0) && go mod verify && go vet . && go test . && ./build.sh 0.0.0
   android:
     runs-on: ubuntu-latest
     steps:

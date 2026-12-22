@@ -1,0 +1,8 @@
+#!/bin/sh
+[ -n "$D" ] && exit 0
+if [ ! -f /usr/lib/enigma2/python/Plugins/Extensions/PakerRemote/plugin.py ]; then
+	rm -rf /usr/lib/enigma2/python/Plugins/Extensions/PakerRemote
+	rm -f /usr/bin/paker-remote /tmp/paker-remote.status
+	for r in 0 1 2 3 4 5 6; do rm -f /etc/rc$r.d/S90paker-remote /etc/rc$r.d/K90paker-remote /etc/rc$r.d/K10paker-remote; done
+fi
+exit 0
