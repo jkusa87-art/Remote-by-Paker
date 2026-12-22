@@ -179,3 +179,12 @@ body.inview{overflow:hidden}
 
 /* telefon: standardowe ikony na stałe obok nazwy programu; nazwa w dwóch wierszach zamiast uciętej */
 @media (max-width:560px){header{padding:6px 10px}header .ttl{flex:1 1 auto}header h1{white-space:normal;font-size:15px;line-height:1.18;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}}
+/* terminal */
+.term{position:fixed;inset:0;z-index:40;background:#0b0f18;display:flex;flex-direction:column}
+.tbox{flex:1;min-height:0;padding:6px 4px 4px 8px;overflow:hidden}
+.tbox .xterm{height:100%}
+.fpr{font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+#termBtn{margin-top:10px}
+#tMinus,#tPlus{font-weight:600;font-size:13px}
+/* wspólna zębatka nie może zasłaniać przycisków zdalnej sesji i terminala */
+body.inview #paker-bar,body.interm #paker-bar{display:none!important}

@@ -16,7 +16,8 @@ jobs:
       - run: node tests/test.js
       - run: node tests/signal.test.js
       - run: sudo "$(which node)" tests/lan.test.js
-      - run: node tests/lanrun.test.js
+      - run: cd desktop && npm install --ignore-scripts --no-audit --no-fund
+      - run: node tests/term.test.js
   windows:
     runs-on: windows-latest
     steps:
@@ -24,7 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node tests/lanrun.test.js
+      - run: cd desktop && npm install --ignore-scripts --no-audit --no-fund
+      - run: node tests/term.test.js
   enigma:
     runs-on: ubuntu-latest
     steps:

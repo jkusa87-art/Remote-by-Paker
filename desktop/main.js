@@ -9,7 +9,7 @@ const os = require('os');
 const cp = require('child_process');
 const VK = require('./vk.js');
 const { Lan, nets: lanNets } = require('./lan.js');
-const LR = require('./lanrun.js');
+const { Terms } = require('./term.js');
 
 let win = null, bar = null, curDisplay = null, helper = null, lang = 'en';
 const covers = new Map();
@@ -30,7 +30,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (OK_URL.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (OK_URL.test(url)) shell.openExternal(url); } });
-  win.on('closed', () => { win = null; lan.stopAll(); privacy(false); sessionBar(null); });
+  win.on('closed', () => { win = null; lan.stopAll(); if (terms) terms.closeAll(); privacy(false); sessionBar(null); });
 }
 
 /* ---------------- wstrzykiwanie wejścia ---------------- */
@@ -236,17 +236,21 @@ const run = (r) => new Promise((res) => {
   if (!r) { res(false); return; }
   try { const p = cp.spawn(r[0], r[1], Object.assign({ detached: true, stdio: 'ignore' }, r[2])); p.on('error', () => res(false)); p.on('spawn', () => { p.unref(); res(true); }); } catch { res(false); }
 });
-ipcMain.handle('lanRun', async (e, kind, at, port, user, alias) => {
+ipcMain.handle('lanRun', async (e, kind, at, port, user) => {
   at = String(at); port = Number(port); user = String(user || 'root');
-  if (kind === 'http' || kind === 'https') { if (!/^127(\.\d{1,3}){3}$/.test(at) || !(port > 0 && port < 65536)) return false; await shell.openExternal(`${kind}://${at}:${port}/`); return true; }
-  return isWin ? run(LR.windows(kind, at, port, user, alias)) : false;
+  if (!/^127(\.\d{1,3}){3}$/.test(at) || !(port > 0 && port < 65536) || !/^[A-Za-z0-9._][A-Za-z0-9._-]{0,31}$/.test(user)) return false;
+  if (kind === 'http' || kind === 'https') { await shell.openExternal(`${kind}://${at}:${port}/`); return true; }
+  if (isWin && kind === 'ftp') return run(['explorer.exe', [`ftp://${user}@${at}:${port}/`]]);
+  if (isWin && kind === 'rdp') return run(['mstsc.exe', [`/v:${at}:${port}`]]);
+  return false;
 });
-/* wtyczka na dekoder: true = okno instalacji otwarte, napis = polecenie do wklejenia w terminalu, false = błąd */
-ipcMain.handle('lanInstall', async (e, at, port, user, alias) => {
-  const ipk = app.isPackaged ? path.join(process.resourcesPath, 'paker-remote.ipk') : path.join(__dirname, '..', 'enigma', 'dist', 'paker-remote.ipk');
-  at = String(at); port = Number(port); user = String(user || 'root');
-  return isWin ? run(LR.windowsInstall(ipk, at, port, user, alias)) : LR.shellInstall(ipk, at, port, user, alias) || false;
-});
+
+/* ---------------- terminal SSH i Telnet ---------------- */
+let terms = null;
+const term = () => terms || (terms = new Terms((id, ...a) => { if (win && !win.isDestroyed()) win.webContents.send('term', id, ...a); }, path.join(app.getPath('userData'), 'ssh-known.json')));
+const ipkPath = () => (app.isPackaged ? path.join(process.resourcesPath, 'paker-remote.ipk') : path.join(__dirname, '..', 'enigma', 'dist', 'paker-remote.ipk'));
+ipcMain.handle('termOpen', (e, o) => term().open(o || {}));
+ipcMain.on('term', (e, op, id, ...a) => { if (op === 'install') term().install(id, ipkPath()); else if (['write', 'resize', 'answer', 'shown', 'close'].includes(op)) term()[op](id, ...a); });
 
 /* ---------------- zapamiętane hasła: szyfrowane kontem użytkownika systemu (DPAPI, Pęk kluczy, libsecret) ---------------- */
 const canSave = () => { try { return safeStorage.isEncryptionAvailable() && !(isLinux && safeStorage.getSelectedStorageBackend() === 'basic_text'); } catch { return false; } };

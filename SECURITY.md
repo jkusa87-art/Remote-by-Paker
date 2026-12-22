@@ -13,3 +13,7 @@ Wymaga pełnego dostępu i osobnej zgody. Strona udostępniająca sama sprawdza 
 ## Wtyczka na dekodery
 
 Działa bez potwierdzania, dlatego hasło jest losowe i ma 12 znaków (ok. 59 bitów), a po 8 złych próbach logowanie jest blokowane na 10 minut. Hasło leży w `/etc/enigma2/paker-remote.json` (tylko root) i nie jest wysyłane. Domyślnie dostępny jest wyłącznie sam dekoder. Program działa jako root, więc kto zna ID i hasło, dociera do usług dekodera – same usługi (SSH, panel WWW) nadal pytają o swoje hasło, o ile jest ustawione. Zapamiętane hasła w programie na komputer są szyfrowane kontem użytkownika systemu.
+
+## Terminal
+
+Hasła SSH są trzymane w pamięci tylko na czas logowania. Odcisk klucza SSH każdego urządzenia jest zapisywany w danych programu; zmiana wymaga wyraźnej zgody. Dla starszych dekoderów i routerów dopuszczone są też starsze algorytmy (ssh-rsa, SHA-1, CBC), ale na końcu listy, więc nowsze mają pierwszeństwo. Telnet nie szyfruje połączenia – we własnej sieci używaj go tylko, gdy urządzenie nie ma SSH; przez zdalne połączenie Pomocy Zdalnej ruch między urządzeniami jest szyfrowany.

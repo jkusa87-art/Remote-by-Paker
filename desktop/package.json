@@ -1,6 +1,6 @@
 {
   "name": "remote-by-paker",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "description": "Pomoc Zdalna by Paker — połącz się i pomóż na odległość",
   "main": "main.js",
   "author": "PakerSoft (https://pakersoft.com)",
@@ -15,7 +15,9 @@
   },
   "devDependencies": {
     "electron": "^33.0.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0"
   },
   "build": {
     "appId": "io.github.jkusa87art.remote",
@@ -26,14 +28,19 @@
       "preload.js",
       "vk.js",
       "lan.js",
-      "lanrun.js",
+      "term.js",
       "bar.html",
       "bar.js",
       "bar-preload.js",
       "cover.html",
       "cover.js",
       "app/**/*",
-      "icon.png"
+      "icon.png",
+      "!**/*.node",
+      "!**/cpu-features/**",
+      "!**/nan/**",
+      "!**/ssh2/test/**",
+      "!**/ssh2/examples/**"
     ],
     "extraResources": [
       {
@@ -70,6 +77,10 @@
         "NSCameraUsageDescription": "Video calls during remote help sessions.",
         "NSMicrophoneUsageDescription": "Voice and video calls during remote help sessions."
       }
-    }
+    },
+    "npmRebuild": false
+  },
+  "dependencies": {
+    "ssh2": "^2.0.0"
   }
 }

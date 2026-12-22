@@ -82,6 +82,7 @@
     micoff: ic('<path d="M1 1l22 22M9 9v2a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.6M17 16.9A7 7 0 0 1 5 11M19 11a7 7 0 0 1-.1 1.2M12 18v4"/>'),
     shield: ic('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
     net: ic('<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/>'),
+    term: ic('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M12 15h5"/>'),
     plug: ic('<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"/>'),
   };
 
@@ -121,6 +122,7 @@
           <div class="cbtns"><button class="btn pri wide" id="conBtn" type="submit">${IC.plug} ${T('Połącz')}</button>
           <button class="btn wide" id="scanQr" type="button">${IC.scan} ${T('Zeskanuj kod QR')}</button></div>
         </form>
+        <button class="btn wide" id="termBtn" type="button" hidden>${IC.term} ${T('Terminal SSH i Telnet')}</button>
         <h3>${T('Ostatnie połączenia')}</h3>
         <ul class="list" id="recent"></ul>
         <button class="more" id="recentMore" hidden></button>
@@ -170,6 +172,14 @@
       <button class="ibtn" id="cMic" title="${T('Wycisz mikrofon')}">${IC.mic}</button>
       <button class="ibtn" id="cCam" title="${T('Kamera')}">${IC.video}</button>
       <button class="btn sm danger" id="cEnd">${IC.phone} ${T('Rozłącz rozmowę')}</button></div>
+  </div>
+  <div class="term" id="term" hidden>
+    <div class="vbar"><button class="ibtn" id="tClose" title="${T('Zamknij')}">${IC.x}</button><span class="vname" id="tName"></span><span class="chip" id="tState"></span><span class="sp"></span>
+      <button class="btn sm" id="tInst" hidden>${T('Zainstaluj wtyczkę na dekoderze')}</button>
+      <button class="ibtn" id="tCopy" title="${T('Kopiuj')} (Ctrl+Shift+C)">${IC.copy}</button><button class="ibtn" id="tPaste" title="${T('Wklej')} (Ctrl+V)">${IC.clip}</button>
+      <button class="ibtn" id="tMinus" title="${T('Mniejszy tekst')}">A−</button><button class="ibtn" id="tPlus" title="${T('Większy tekst')}">A+</button>
+      <button class="btn sm" id="tAgain" hidden>${IC.refresh} ${T('Połącz ponownie')}</button></div>
+    <div class="tbox" id="tBox"></div>
   </div>
   <div class="modal" id="modal" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
   <div class="toast" id="toast" hidden></div>`;
@@ -793,7 +803,7 @@
     c.on('guard', (m) => { $('#vguard').hidden = !m.on; toolbar(); });
     c.on('closed', (r) => {
       if (C !== c) return;
-      lanEnd(c); C = null; vid.srcObject = null; exitFull();
+      if (TM && TM.o.own === c) closeTerm(); lanEnd(c); C = null; vid.srcObject = null; exitFull();
       $('#view').hidden = true; $('#home').hidden = false; document.body.classList.remove('inview');
       if (r !== 'local') info(T('Połączenie zakończone'), REASON[r] || REASON.remote);
     });
@@ -833,7 +843,7 @@
   $('#vDisp').onchange = (e) => C && C.send({ t: 'display', i: Number(e.target.value) });
   /* Ctrl+Alt+1…9 – przeskok na monitor drugiej osoby; Ctrl+Alt+0 – następny */
   window.addEventListener('keydown', (e) => {
-    if (!C || $('#view').hidden || !e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey) return;
+    if (!C || $('#view').hidden || !$('#term').hidden || !e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey) return;
     const n = (e.code || '').match(/^(?:Digit|Numpad)(\d)$/); if (!n) return;
     const sel = $('#vDisp'); if (sel.hidden || !sel.options.length) return;
     e.preventDefault(); e.stopPropagation();
@@ -1001,36 +1011,129 @@
       const has = (p) => d.ports.includes(p), b = [], add = (k, p, t) => b.push(`<button class="btn sm" data-i="${i}" data-k="${k}" data-p="${p}">${t}</button>`);
       const web = [80, 8080, 5000].find(has), tls = [443, 8443].find(has);
       if (web) add('http', web, T('Panel WWW')); else if (tls) add('https', tls, T('Panel WWW'));
-      if (has(22)) add('ssh', 22, 'SSH');
+      if (has(22)) add('ssh', 22, T('Terminal'));
       if (has(21)) add('ftp', 21, 'FTP');
       if (has(3389)) add('rdp', 3389, T('Pulpit zdalny'));
-      if (has(23)) add('addr', 23, 'Telnet');
+      if (has(23)) add('telnet', 23, has(22) ? 'Telnet' : T('Terminal'));
       if (has(5900)) add('addr', 5900, 'VNC');
-      if (d.kind === 'enigma' && has(22) && !isBox(c)) add('install', 22, T('Zainstaluj wtyczkę'));
       return `<li><div><b>${esc(d.name || KIND[d.kind] || T('Urządzenie'))}</b><small>${esc(d.ip)}${d.kind && d.name ? ' · ' + KIND[d.kind] : ''}</small></div><span class="lanb">${b.join('')}</span></li>`;
     }).join('');
     $$('[data-k]', ul).forEach((el) => { el.onclick = () => lanOpen(c, l.devs[Number(el.dataset.i)], el.dataset.k, Number(el.dataset.p), win); });
   }
   async function lanOpen(c, d, kind, port, win) {
     const io = window.paker.lan;
-    if (kind === 'install') {
-      const r = await io.listen(d.ip, port); if (!r) { toast(T('Nie udało się otworzyć połączenia.'), 4000); return; }
-      const u = c.lan && c.lan.user || 'root';
-      const go = await modal(`<h3>${T('Zainstaluj wtyczkę')}</h3><p>${T('Otworzy się okno z pytaniem o hasło dekodera ({u}). Po instalacji zobaczysz w nim ID i hasło – zapisz je. Od tej pory połączysz się z dekoderem bez telefonu.', { u: esc(u) })}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="1">${T('Zainstaluj')}</button></div>`);
-      if (go && C === c) { const x = await io.install(r.at, r.port, u, cAlias(c, d)); if (typeof x === 'string') { await copy(x); toast(T('Skopiowano polecenie instalacji – wklej je w terminalu.'), 8000); } else if (!x) toast(T('Nie udało się.')); }
-      if (C === c && c.lan) lanShow(c);
-      return;
-    }
     /* wszystkie porty urządzenia naraz – panel dekodera odsyła np. do podglądu kanału na 8001 */
     for (const p of new Set(d.ports.concat(d.kind === 'enigma' ? [8001, 8002] : []))) if (p !== port) await io.listen(d.ip, p);
     const r = await io.listen(d.ip, port);
     if (!r) { toast(T('Nie udało się otworzyć połączenia.'), 4000); return; }
     const user = c.lan && c.lan.user || 'root';
-    if (kind !== 'addr' && await io.run(kind, r.at, r.port, user, cAlias(c, d))) return;
-    const a = kind === 'ssh' ? `ssh -p ${r.port} ${user}@${r.at}` : `${kind === 'addr' ? '' : kind + '://'}${r.at}:${r.port}`;
+    if (kind === 'ssh' || kind === 'telnet') { openTerm({ host: r.at, port: r.port, proto: kind, user, alias: cAlias(c, d) + (port === 22 ? '' : ':' + port), title: d.name || d.ip, sub: d.ip, own: c, box: d.kind === 'enigma' && !isBox(c) }); return; }
+    if (kind !== 'addr' && await io.run(kind, r.at, r.port, user)) return;
+    const a = `${kind === 'addr' ? '' : kind + '://'}${r.at}:${r.port}`;
     await copy(a); toast(T('Skopiowano adres: {a}', { a }), 8000);
   }
   const cAlias = (c, d) => 'paker-' + String(c.o.target).replace(/\D/g, '') + '-' + d.ip;
+
+  /* ====================== terminal SSH i Telnet (komputer) ====================== */
+  let TM = null, xReady = null;
+  const hasTerm = !!(desktop && window.paker.term);
+  $('#termBtn').hidden = !hasTerm;
+  const loadX = () => xReady || (xReady = new Promise((res, rej) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'xterm.css'; document.head.appendChild(css);
+    const js = (src) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
+    js('xterm.js').then(() => js('xterm-fit.js')).then(res, rej);
+  }));
+  const TERR = {
+    refused: T('Urządzenie odrzuciło połączenie – ta usługa jest tam wyłączona.'), timeout: T('Urządzenie nie odpowiada.'), auth: T('Nieprawidłowe hasło.'), hostkey: T('Połączenie anulowane.'), cancel: T('Połączenie anulowane.'),
+    method: T('To urządzenie nie pozwala logować się hasłem.'), net: T('Połączenie zostało przerwane.'),
+  };
+  if (hasTerm) window.paker.term.on((id, type, a, b) => {
+    const t = TM; if (!t || t.id !== id) return;
+    if (type === 'data') { t.x.write(a, () => window.paker.term.shown(id, a.length)); return; }
+    if (type === 'state') {
+      if (a === 'open') { t.open = true; $('#tState').textContent = T('połączono'); $('#tInst').hidden = !t.o.box; t.fit(); t.x.focus(); }
+      else { t.open = false; t.id = 0; if (modal.close && t.ask) modal.close(null); $('#tState').textContent = T('rozłączono'); $('#tInst').hidden = true; $('#tAgain').hidden = false; t.x.write('\r\n\x1b[33m' + (TERR[b] || T('Połączenie zakończone')) + '\x1b[0m\r\n'); }
+    } else if (type === 'ask') termAsk(t, id, a);
+    else if (type === 'install') {
+      if (a === 'progress') { t.x.write('\r\x1b[36m' + T('Instaluję wtyczkę…') + ' ' + b + '%\x1b[0m' + (b === 100 ? '\r\n' : '')); return; }
+      if (a === 'start') { $('#tInst').disabled = true; t.x.write('\r\n'); return; }
+      $('#tInst').disabled = false; if (a === 'ok') $('#tInst').hidden = true;
+      t.x.write('\r\n' + (a === 'ok' ? '\x1b[32m' + T('Gotowe. Zapisz ID i hasło widoczne wyżej – nimi połączysz się z dekoderem bez telefonu.') : '\x1b[31m' + (a === 'noopkg' ? T('To urządzenie nie jest dekoderem z Enigma2.') : T('Instalacja nie powiodła się.'))) + '\x1b[0m\r\n');
+      window.paker.term.write(id, '\r'); t.x.focus();
+    }
+  });
+  async function termAsk(t, id, q) {
+    let v = null; t.ask = true;
+    if (q.k === 'password') {
+      await modal(`<h3>${T('Hasło')}</h3><p>${T('Użytkownik {u} na urządzeniu {n}', { u: '<b>' + esc(q.user) + '</b>', n: '<b>' + esc(t.o.title) + '</b>' })}</p>${q.again ? `<p class="bad">${T('Nieprawidłowe hasło.')}</p>` : ''}<input id="tmPw" type="password" autocomplete="off" autofocus><p class="muted">${T('Jeśli na dekoderze nie ustawiono hasła, zostaw puste.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" id="tmOk">${T('Zaloguj')}</button></div>`, (d, close) => {
+        const go = () => { v = $('#tmPw', d).value; close('1'); }; $('#tmOk', d).onclick = go; $('#tmPw', d).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+      });
+    } else {
+      v = (await modal(`<h3>${q.changed ? T('Uwaga: to może być inne urządzenie') : T('Pierwsze połączenie z tym urządzeniem')}</h3>${q.changed ? `<div class="warn">${T('Klucz urządzenia jest inny niż poprzednio. To normalne po wgraniu nowego systemu na dekoder. Jeśli nic nie zmieniano – anuluj.')}</div>` : `<p>${T('Program zapamięta klucz tego urządzenia i ostrzeże, gdy kiedyś się zmieni.')}</p>`}<p class="muted fpr">${esc(q.fp)}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn ${q.changed ? 'danger' : 'pri'}" data-close="1">${T('Połącz')}</button></div>`)) === '1';
+    }
+    t.ask = false; if (TM === t && t.id === id) { window.paker.term.answer(id, v); t.x.focus(); }
+  }
+  async function openTerm(o) {
+    try { await loadX(); } catch (e) { xReady = null; toast(T('Nie udało się.')); return; }
+    closeTerm();
+    const io = window.paker.term, X = window.Terminal, F = window.FitAddon.FitAddon;
+    if (modal.close) modal.close(null);
+    $('#term').hidden = false; document.body.classList.add('interm'); $('#tBox').innerHTML = '';
+    const x = new X({ fontFamily: 'Consolas, "DejaVu Sans Mono", Menlo, monospace', fontSize: store.get('termFont', 15), cursorBlink: true, scrollback: 5000, theme: { background: '#0b0f18', foreground: '#dfe6f3' } });
+    const f = new F(); x.loadAddon(f); x.open($('#tBox'));
+    const t = TM = { o, x, id: 0, open: false, fit() { try { f.fit(); } catch (e) { /* ukryte okno */ } } };
+    t.fit(); x.onData((s) => { if (t.id) io.write(t.id, s); }); x.onResize((z) => { if (t.id) io.resize(t.id, z.cols, z.rows); });
+    x.attachCustomKeyEventHandler((e) => {
+      if (!e.ctrlKey || e.altKey || e.metaKey) return true;
+      const k = e.code; const cp = k === 'KeyC' && (e.shiftKey || x.hasSelection()), ps = k === 'KeyV';
+      if (!cp && !ps) return true;
+      if (e.type === 'keydown') { if (cp) termCopy(); else termPaste(); } e.preventDefault(); return false;
+    });
+    $('#tName').textContent = o.title + (o.sub && o.sub !== o.title ? ' · ' + o.sub : '');
+    await termStart(t);
+  }
+  async function termStart(t) {
+    $('#tState').textContent = T('Łączenie…'); $('#tAgain').hidden = true; $('#tInst').hidden = true; $('#tInst').disabled = false;
+    const id = await window.paker.term.open({ host: t.o.host, port: t.o.port, proto: t.o.proto, user: t.o.user, alias: t.o.alias, cols: t.x.cols, rows: t.x.rows });
+    if (TM !== t) { if (id) window.paker.term.close(id); return; }
+    t.id = id; if (!id) { $('#tState').textContent = T('rozłączono'); t.x.write(T('Nie udało się otworzyć połączenia.') + '\r\n'); $('#tAgain').hidden = false; }
+    t.x.focus();
+  }
+  function closeTerm() { const t = TM; if (!t) return; TM = null; if (t.ask && modal.close) modal.close(null); if (t.id) window.paker.term.close(t.id); t.x.dispose(); $('#term').hidden = true; document.body.classList.remove('interm'); $('#tBox').innerHTML = ''; }
+  function termCopy() { const s = TM && TM.x.getSelection(); if (s) copy(s); }
+  function termPaste() { const s = window.paker.clipRead(); if (TM && s) { TM.x.paste(s); TM.x.focus(); } }
+  $('#tClose').onclick = closeTerm; $('#tCopy').onclick = termCopy; $('#tPaste').onclick = termPaste;
+  $('#tBox').addEventListener('contextmenu', (e) => { e.preventDefault(); if (TM && TM.x.hasSelection()) { termCopy(); TM.x.clearSelection(); } else termPaste(); });
+  const termFont = (d) => { if (!TM) return; const n = Math.min(32, Math.max(9, TM.x.options.fontSize + d)); TM.x.options.fontSize = n; store.set('termFont', n); TM.fit(); TM.x.focus(); };
+  $('#tMinus').onclick = () => termFont(-1); $('#tPlus').onclick = () => termFont(1);
+  $('#tAgain').onclick = () => { if (TM && !TM.id) termStart(TM); };
+  new ResizeObserver(() => { if (TM) TM.fit(); }).observe($('#tBox'));
+  $('#tInst').onclick = async () => {
+    const t = TM; if (!t || !t.open) return;
+    const ok = await modal(`<h3>${T('Zainstaluj wtyczkę na dekoderze')}</h3><p>${T('Dekoder dostanie stałe ID i hasło, dzięki którym połączysz się z nim z dowolnego miejsca. Zobaczysz je w terminalu po instalacji.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="1">${T('Zainstaluj')}</button></div>`);
+    if (ok && TM === t && t.id) window.paker.term.install(t.id);
+  };
+  /* urządzenie w mojej własnej sieci: adres wpisany ręcznie */
+  $('#termBtn').onclick = () => {
+    const last = store.get('terms', []), l0 = last[0] || { host: '', proto: 'ssh', port: 22, user: 'root' };
+    modal(`<h3>${IC.term} ${T('Terminal SSH i Telnet')}</h3><p class="muted">${T('Dla dekodera, routera lub komputera w Twojej sieci. Ze zdalnym dekoderem połącz się najpierw po ID – terminal będzie na jego liście.')}</p>
+      <form id="tmForm"><label class="fl">${T('Adres urządzenia')}<input id="tmHost" list="tmList" autocomplete="off" placeholder="192.168.1.50" value="${esc(l0.host)}" required autofocus></label><datalist id="tmList">${last.map((q) => `<option value="${esc(q.host)}">`).join('')}</datalist>
+      <div class="fl">${T('Rodzaj połączenia')}<div class="seg" id="tmSeg"><button type="button" data-p="ssh">SSH</button><button type="button" data-p="telnet">Telnet</button></div></div>
+      <div class="row"><label class="fl" style="flex:2" id="tmUserRow">${T('Użytkownik')}<input id="tmUser" maxlength="64" autocomplete="off"></label><label class="fl" style="flex:1">${T('Port')}<input id="tmPort" inputmode="numeric" maxlength="5"></label></div>
+      <div class="row end"><button class="btn" type="button" data-close="">${T('Anuluj')}</button><button class="btn pri" type="submit">${T('Połącz')}</button></div></form>`, (d) => {
+      let proto = 'ssh';
+      const set = (p, port) => { proto = p; $$('#tmSeg button', d).forEach((b) => b.classList.toggle('on', b.dataset.p === p)); $('#tmPort', d).value = port || (p === 'ssh' ? 22 : 23); $('#tmUserRow', d).hidden = p !== 'ssh'; };
+      const fill = (q) => { set(q.proto, q.port); $('#tmUser', d).value = q.user || 'root'; }; fill(l0);
+      $$('#tmSeg button', d).forEach((b) => { b.onclick = () => set(b.dataset.p); });
+      $('#tmHost', d).onchange = (e) => { const q = last.find((y) => y.host === e.target.value.trim()); if (q) fill(q); };
+      $('#tmForm', d).onsubmit = (e) => {
+        e.preventDefault(); const q = { host: $('#tmHost', d).value.trim(), proto, port: Number($('#tmPort', d).value), user: $('#tmUser', d).value.trim() || 'root' };
+        if (!q.host) return;
+        store.set('terms', [q].concat(last.filter((y) => y.host !== q.host)).slice(0, 10));
+        openTerm(Object.assign({ title: q.host, box: proto === 'ssh' }, q));
+      };
+    });
+  };
 
   const confirmBox = (text, ok) => modal(`<p>${esc(text)}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn danger" data-close="1">${esc(ok)}</button></div>`).then((v) => !!v);
 
@@ -1092,7 +1195,7 @@
 
   const held = new Set();
   function keyEv(e, down) {
-    if (!C || $('#view').hidden || !$('#modal').hidden || document.activeElement === vin || (document.activeElement && document.activeElement.closest('#drawer'))) return;
+    if (!C || $('#view').hidden || !$('#modal').hidden || !$('#term').hidden || document.activeElement === vin || (document.activeElement && document.activeElement.closest('#drawer'))) return;
     if (isTv && C.level >= 2 && tvKey(e, down)) return;
     if (!canCtl()) return;
     if (e.ctrlKey && e.altKey && /^(Digit|Numpad)\d$/.test(e.code)) return;

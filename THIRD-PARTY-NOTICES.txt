@@ -16,6 +16,10 @@ Wtyczka na dekodery Enigma2:
   google/uuid – BSD 3-Clause – Copyright Google Inc.; wlynxg/anet – BSD 3-Clause
   Go i golang.org/x/* – BSD 3-Clause – Copyright The Go Authors  https://go.dev/LICENSE
   Lista urzędów certyfikacji Mozilli (x509roots) – Mozilla Public License 2.0
+Terminal (wersja na komputer):
+  xterm.js i addon-fit – MIT License – Copyright The xterm.js authors, SourceLair Private Company, Christopher Jeffrey  https://github.com/xtermjs/xterm.js
+  ssh2 – MIT License – Copyright Brian White  https://github.com/mscdex/ssh2
+  asn1, safer-buffer – MIT License; bcrypt-pbkdf – BSD 3-Clause; tweetnacl – Unlicense
 
 Pełne teksty licencji MIT i Apache 2.0: https://opensource.org/licenses/MIT , https://www.apache.org/licenses/LICENSE-2.0
 "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
