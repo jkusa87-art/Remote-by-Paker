@@ -25,7 +25,7 @@
     "executableName": "Remote Help by Paker",
     "files": [
       "main.js",
-      "preload.js",
+      "paker-folder.js", "preload.js",
       "vk.js",
       "lan.js",
       "term.js",

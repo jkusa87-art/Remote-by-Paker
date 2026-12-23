@@ -99,6 +99,7 @@ class MainActivity : Activity() {
             }
         }
         web.addJavascriptInterface(Bridge(), "PakerAndroid")
+        web.addJavascriptInterface(PakerFolder.Js(this), "PakerFolderAndroid")
         Hub.listener = { ev -> runOnUiThread { if (ready) web.evaluateJavascript("window.PakerHostEvent&&PakerHostEvent(" + JSONObject.quote(ev.toString()) + ")", null) } }
         web.loadUrl("https://$HOST/assets/index.html")
         handleIntent(intent)

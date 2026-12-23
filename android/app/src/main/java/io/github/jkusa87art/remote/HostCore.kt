@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Environment
-import android.provider.MediaStore
-import android.content.ContentValues
 import android.util.Base64
 import android.util.DisplayMetrics
 import android.view.WindowManager
@@ -682,18 +680,13 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
         fun saveDownload(ctx: Context, name: String, bytes: ByteArray): String? {
             val safe = name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]+"), "_").trim().ifEmpty { "plik" }.take(180)
             return try {
-                if (Build.VERSION.SDK_INT >= 29) {
-                    val v = ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, safe)
-                        put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Paker Remote")
-                    }
-                    val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: return null
-                    ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return null
-                } else {
+                val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(safe.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+                if (PakerFolder.save(ctx, safe, mime) { it.write(bytes) } == null) {
+                    if (Build.VERSION.SDK_INT >= 29) return null
                     val dir = java.io.File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Paker Remote"); dir.mkdirs()
                     java.io.File(dir, safe).writeBytes(bytes)
                 }
-                "Download/Paker Remote/$safe"
+                PakerFolder.label(ctx) + "/$safe"
             } catch (e: Exception) { null }
         }
     }

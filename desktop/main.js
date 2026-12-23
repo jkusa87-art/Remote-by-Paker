@@ -4,6 +4,7 @@
    pasek sesji, listę programów, akcje systemowe i zapis plików. */
 const { app, nativeTheme, BrowserWindow, ipcMain, Menu, shell, desktopCapturer, screen, clipboard, session, globalShortcut, safeStorage } = require('electron');
 const path = require('path');
+const saveDir = require('./paker-folder')('Pomoc Zdalna', 'Remote Help'); // Pobrane/Paker/<nazwa>, do zmiany w ustawieniach
 const fs = require('fs');
 const os = require('os');
 const cp = require('child_process');
@@ -216,8 +217,7 @@ function action(a) {
 
 /* ---------------- pliki ---------------- */
 function saveFile(name, bytes) {
-  const dir = path.join(app.getPath('downloads'), 'Paker Remote');
-  fs.mkdirSync(dir, { recursive: true });
+  const dir = saveDir();
   const safe = String(name).replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').replace(/^\.+/, '_').slice(0, 180) || 'plik';
   const ext = path.extname(safe), base = safe.slice(0, safe.length - ext.length);
   let p = path.join(dir, safe), i = 1;

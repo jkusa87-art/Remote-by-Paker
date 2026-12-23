@@ -48,3 +48,4 @@ contextBridge.exposeInMainWorld('paker', {
   setLang: (l) => ipcRenderer.send('setLang', l),
   loginItem: (on) => (on === undefined ? sync('loginItem') : ipcRenderer.send('loginItem', !!on)),
 });
+contextBridge.exposeInMainWorld('pakerFolder', (a) => ipcRenderer.invoke('paker-folder', a));
