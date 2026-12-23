@@ -204,7 +204,11 @@ jobs:
   publish-complete:
     runs-on: ubuntu-latest
     needs: [enigma, android, desktop-linux, desktop-windows, desktop-mac]
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'wydaj-v')
+    # Gdy GitHub nie przydzieli komputera Mac (zadanie anulowane), wydanie nie czeka: dla macOS zostają pliki z poprzedniej wersji.
+    if: >-
+      always() && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'wydaj-v')) &&
+      needs.enigma.result == 'success' && needs.android.result == 'success' && needs.desktop-linux.result == 'success' && needs.desktop-windows.result == 'success' &&
+      (needs.desktop-mac.result == 'success' || needs.desktop-mac.result == 'cancelled')
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -215,6 +219,16 @@ jobs:
           pattern: ready-*
           path: out
           merge-multiple: true
+      - name: Pliki Apple z poprzedniej wersji
+        if: needs.desktop-mac.result == 'cancelled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          old=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          mkdir -p out
+          ls out/Remote-macOS-*.dmg >/dev/null 2>&1 || gh release download "$old" --repo "$GITHUB_REPOSITORY" --dir out --pattern 'Remote-macOS-*.dmg'
+          printf '\nmacOS: w tym wydaniu są pliki z wersji %s. / macOS: this release carries the files from version %s.\n' "${old#v}" "${old#v}" >> /dev/null
       - name: Validate full release and Android upgrade
         working-directory: out
         shell: bash
