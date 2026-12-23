@@ -4027,6 +4027,36 @@
 "отключено",
 "bağlantı kesildi",
 "已断开"
+],
+"Pokaż hasło": [
+"Show password",
+"Passwort anzeigen",
+"Afficher le mot de passe",
+"Mostrar contraseña",
+"Mostra password",
+"Mostrar palavra-passe",
+"Wachtwoord tonen",
+"Zobrazit heslo",
+"Zobraziť heslo",
+"Показати пароль",
+"Показать пароль",
+"Şifreyi göster",
+"显示密码"
+],
+"Ukryj hasło": [
+"Hide password",
+"Passwort verbergen",
+"Masquer le mot de passe",
+"Ocultar contraseña",
+"Nascondi password",
+"Ocultar palavra-passe",
+"Wachtwoord verbergen",
+"Skrýt heslo",
+"Skryť heslo",
+"Приховати пароль",
+"Скрыть пароль",
+"Şifreyi gizle",
+"隐藏密码"
 ]
 };
   function pick(saved, system) {

@@ -113,7 +113,7 @@
       <div class="pad">
         <form id="conForm" autocomplete="off">
           <label class="fl">${T('ID drugiego urządzenia')}<input id="cId" inputmode="numeric" placeholder="123 456 789" required></label>
-          <label class="fl">${T('Hasło')}<input id="cPw" type="password" autocomplete="off" required></label>
+          <label class="fl">${T('Hasło')}<input id="cPw" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required data-eye="typed"></label>
           <div class="fl">${T('O jaki dostęp prosisz')}
             <div class="seg" id="wantSeg" role="radiogroup">${[1, 2, 3].map((l) => `<button type="button" role="radio" data-l="${l}">${LVL[l]}</button>`).join('')}</div>
             <small class="muted" id="wantDesc"></small>
@@ -211,12 +211,27 @@
       $('#dlg').innerHTML = html; $('#modal').hidden = false;
       const close = (v) => { if (modalResolve !== res) return; modalResolve = null; $('#modal').hidden = true; $('#dlg').innerHTML = ''; res(v); };
       $$('[data-close]', $('#dlg')).forEach((b) => b.addEventListener('click', () => close(b.dataset.close === '' ? null : b.dataset.close)));
-      if (init) init($('#dlg'), close);
+      eyes($('#dlg')); if (init) init($('#dlg'), close);
       const f = $('#dlg [autofocus]') || $('#dlg button.pri') || $('#dlg button'); if (f) setTimeout(() => f.focus(), 30);
       modal.close = close;
     });
   }
   $('#modal').addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.close && !$('#dlg [data-noesc]')) modal.close(null); });
+  /* pola hasła z okiem: na ekranie połączenia hasło widać podczas pisania (wybór jest zapamiętany), zapisane hasło zostaje zakryte */
+  function eye(inp) {
+    if (inp.parentNode.classList.contains('pw')) return;
+    const box = document.createElement('span'); box.className = 'pw'; inp.replaceWith(box); box.append(inp);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ibtn sm'; box.append(b);
+    const typed = inp.dataset.eye === 'typed';
+    inp.reveal = (on) => { inp.type = on ? 'text' : 'password'; b.innerHTML = on ? IC.eyeoff : IC.eye; b.title = on ? T('Ukryj hasło') : T('Pokaż hasło'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', () => { const on = inp.type === 'password'; inp.reveal(on); if (typed) store.set('showPw', on); });
+    if (typed) inp.addEventListener('input', () => { if (inp.saved) { inp.saved = false; inp.reveal(store.get('showPw', true)); } });
+    inp.reveal(typed && store.get('showPw', true));
+  }
+  const eyes = (root) => $$('input[data-eye]', root).forEach(eye);
+  const setPw = (v) => { const i = $('#cPw'); i.value = v; i.saved = !!v; i.reveal(!v && store.get('showPw', true)); };
+  eyes(document);
   const info = (title, text) => modal(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row end"><button class="btn pri" data-close="ok">${T('OK')}</button></div>`);
   function fmtSize(n) { const u = ['B', 'kB', 'MB', 'GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + ' ' + u[i]; }
   function saveIncoming(f) {
@@ -680,7 +695,7 @@
   }
   $('#scanQr').onclick = scanQr;
   function useLink(l) {
-    $('#cId').value = R.fmtId(l.id); $('#cPw').value = l.pw || '';
+    $('#cId').value = R.fmtId(l.id); setPw(l.pw || '');
     if (l.id === cfg.id) { toast(T('To jest ID tego urządzenia.')); return; }
     if (l.pw) connectTo(l.id, l.pw, cfg.want || 2); else $('#cPw').focus();
   }
@@ -721,7 +736,7 @@
   const canSave = !!(desktop && window.paker.canSave && window.paker.canSave());
   $('#saveRow').hidden = !canSave;
   async function openRecent(r) {
-    $('#cId').value = R.fmtId(r.id); $('#cPw').value = ''; $('#cSave').checked = !!r.enc;
+    $('#cId').value = R.fmtId(r.id); setPw(''); $('#cSave').checked = !!r.enc;
     const pw = r.enc && canSave ? await window.paker.secret('dec', r.enc) : '';
     if (pw) connectTo(r.id, pw, r.os === 'enigma2' ? 3 : cfg.want || 2, true); else $('#cPw').focus();
   }
@@ -1065,7 +1080,7 @@
   async function termAsk(t, id, q) {
     let v = null; t.ask = true;
     if (q.k === 'password') {
-      await modal(`<h3>${T('Hasło')}</h3><p>${T('Użytkownik {u} na urządzeniu {n}', { u: '<b>' + esc(q.user) + '</b>', n: '<b>' + esc(t.o.title) + '</b>' })}</p>${q.again ? `<p class="bad">${T('Nieprawidłowe hasło.')}</p>` : ''}<input id="tmPw" type="password" autocomplete="off" autofocus><p class="muted">${T('Jeśli na dekoderze nie ustawiono hasła, zostaw puste.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" id="tmOk">${T('Zaloguj')}</button></div>`, (d, close) => {
+      await modal(`<h3>${T('Hasło')}</h3><p>${T('Użytkownik {u} na urządzeniu {n}', { u: '<b>' + esc(q.user) + '</b>', n: '<b>' + esc(t.o.title) + '</b>' })}</p>${q.again ? `<p class="bad">${T('Nieprawidłowe hasło.')}</p>` : ''}<input id="tmPw" type="password" autocomplete="off" autofocus data-eye><p class="muted">${T('Jeśli na dekoderze nie ustawiono hasła, zostaw puste.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" id="tmOk">${T('Zaloguj')}</button></div>`, (d, close) => {
         const go = () => { v = $('#tmPw', d).value; close('1'); }; $('#tmOk', d).onclick = go; $('#tmPw', d).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
       });
     } else {
@@ -1294,7 +1309,7 @@
     const ver = desktop && window.paker.version ? window.paker.version() : android && window.PakerAndroid.version ? window.PakerAndroid.version() : '';
     modal(`<h3>${T('Ustawienia')}</h3>
       <label class="fl">${T('Nazwa tego urządzenia (widzi ją druga osoba)')}<input id="sName" maxlength="40" value="${esc(cfg.name)}"></label>
-      <label class="fl">${T('Stałe hasło (opcjonalne)')}<input id="sPerm" type="password" autocomplete="new-password" placeholder="${T('puste = tylko hasło jednorazowe')}" value="${esc(cfg.permPw)}"></label>
+      <label class="fl">${T('Stałe hasło (opcjonalne)')}<input id="sPerm" data-eye type="password" autocomplete="new-password" placeholder="${T('puste = tylko hasło jednorazowe')}" value="${esc(cfg.permPw)}"></label>
       <label class="chk"><input type="checkbox" id="sUn"${cfg.unattended ? ' checked' : ''}> <span>${T('Dostęp bez potwierdzania, gdy ktoś poda stałe hasło')}</span></label>
       <label class="fl" id="sUnLvRow">${T('Poziom dostępu bez potwierdzania')}<select id="sUnLv">${[1, 2, 3].filter((l) => l <= maxLevel).map((l) => `<option value="${l}"${l === cfg.unattendedLevel ? ' selected' : ''}>${LVL[l]}</option>`).join('')}</select></label>
       ${desktop || android ? `<label class="chk" id="sLanRow"><input type="checkbox" id="sLan"${cfg.lanAuto ? ' checked' : ''}> <span>${T('Dostęp do urządzeń w sieci bez pytania (przy pełnym dostępie ze stałym hasłem)')}</span></label>` : ''}
@@ -1304,7 +1319,7 @@
       <details><summary>${T('Zaawansowane: własny serwer')}</summary>
         <label class="fl">${T('Serwer sygnalizacji (zgodny z MQTT)')}<input id="sSig" placeholder="${esc(R.DEFAULTS.signal)}" value="${esc(cfg.signal)}"></label>
         <label class="fl">${T('Serwer TURN (gdy połączenie bezpośrednie się nie udaje)')}<input id="sTurn" placeholder="turn:host:3478" value="${esc(cfg.turnUrl)}"></label>
-        <div class="row"><input id="sTu" placeholder="${T('Użytkownik')}" value="${esc(cfg.turnUser)}"><input id="sTp" type="password" placeholder="${T('Hasło')}" value="${esc(cfg.turnPass)}"></div>
+        <div class="row"><input id="sTu" placeholder="${T('Użytkownik')}" value="${esc(cfg.turnUser)}"><input id="sTp" data-eye type="password" placeholder="${T('Hasło')}" value="${esc(cfg.turnPass)}"></div>
         <div class="row"><button class="btn sm" id="sNewId" type="button">${T('Nadaj nowe ID')}</button></div>
       </details>
       <p class="muted about">${esc(NAME)} ${esc(ver)} · © 2026 PakerSoft (pakersoft.com) · ${T('licencja GNU GPL v3')} · <a href="https://jkusa87-art.github.io/" target="_blank" rel="noopener">jkusa87-art.github.io</a> · <a href="https://github.com/jkusa87-art/Remote-by-Paker" target="_blank" rel="noopener">GitHub</a></p>

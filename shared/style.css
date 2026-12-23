@@ -188,3 +188,4 @@ body.inview{overflow:hidden}
 #tMinus,#tPlus{font-weight:600;font-size:13px}
 /* wspólna zębatka nie może zasłaniać przycisków zdalnej sesji i terminala */
 body.inview #paker-bar,body.interm #paker-bar{display:none!important}
+.pw{position:relative;display:flex}.pw input{flex:1;min-width:0;width:100%;padding-right:40px}.pw .ibtn{position:absolute;right:5px;top:50%;transform:translateY(-50%);color:var(--txt)}.row .pw{flex:1}
