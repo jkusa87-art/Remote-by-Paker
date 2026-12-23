@@ -4,7 +4,7 @@
    pasek sesji, listę programów, akcje systemowe i zapis plików. */
 const { app, nativeTheme, BrowserWindow, ipcMain, Menu, shell, desktopCapturer, screen, clipboard, session, globalShortcut, safeStorage } = require('electron');
 const path = require('path');
-const saveDir = require('./paker-folder')('Pomoc Zdalna', 'Remote Help'); // Pobrane/Paker/<nazwa>, do zmiany w ustawieniach
+const saveDir = require('./paker-folder')('Pomoc Zdalna', 'Remote Help'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
 const fs = require('fs');
 const os = require('os');
 const cp = require('child_process');
