@@ -5,7 +5,7 @@ android {
     defaultConfig {
         applicationId 'io.github.jkusa87art.remote'
         minSdk 24
-        targetSdk 34
+        targetSdk 35
         // wersja z tagu wydania (np. v1.0.1 -> 1.0.1 / 10001)
         versionName((project.findProperty('verName') ?: '1.6.6') as String)
         versionCode((project.findProperty('verCode') ?: '10606') as Integer)
