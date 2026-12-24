@@ -83,6 +83,8 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) { ready = true; pendingLink?.let { deliverLink(it) }; pendingLink = null }
         }
         web.webChromeClient = object : WebChromeClient() {
+            // bez domyślnego szarego obrazka ze strzałką w pustym filmie
+            override fun getDefaultVideoPoster(): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
                     val res = request.resources.filter { it == PermissionRequest.RESOURCE_VIDEO_CAPTURE || it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
