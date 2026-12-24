@@ -189,3 +189,18 @@ body.inview{overflow:hidden}
 /* wspólna zębatka nie może zasłaniać przycisków zdalnej sesji i terminala */
 body.inview #paker-bar,body.interm #paker-bar{display:none!important}
 .pw{position:relative;display:flex}.pw input{flex:1;min-width:0;width:100%;padding-right:40px}.pw .ibtn{position:absolute;right:5px;top:50%;transform:translateY(-50%);color:var(--txt)}.row .pw{flex:1}
+/* >>> telefon trzymany bokiem – standard Paker, wspolne/poziom.py */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
+  header { height: 44px !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; padding-left: 10px !important; flex-wrap: nowrap !important; gap: 9px; align-items: center; }
+  header img.logo { width: 30px !important; height: 30px !important; flex: none; }
+  header h1 { font-size: 15px !important; line-height: 1.2 !important; margin: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header small, header .brand p { font-size: 11px !important; line-height: 1.2 !important; margin: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header > div:not(.sp):not(#paker-bar) { min-width: 0; }
+  .foot { display: none !important; }
+
+  .card h2 { min-height: 0 !important; padding-top: 6px !important; padding-bottom: 6px !important; }
+  .card .pad { padding: 9px 12px !important; }
+  .intro { display: grid !important; grid-template-columns: 240px minmax(0, 1fr); column-gap: 24px; row-gap: 8px; align-content: center; justify-content: stretch; padding: 12px 24px !important; overflow-y: auto; } .intro > * { grid-column: 2; justify-self: start; margin: 0 !important; } .intro > img { grid-column: 1; grid-row: 1 / 6; width: 190px !important; align-self: center; justify-self: center; } .intro .fl { text-align: left; }
+  main#home:not([hidden]) { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 10px !important; padding: 8px 10px !important; align-items: start; } #me .big, #me .code, #me .num { font-size: 21px !important; white-space: nowrap; }
+}
+/* <<< telefon trzymany bokiem */
