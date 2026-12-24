@@ -5,7 +5,7 @@ ManifestDPIAware true
 !define APPNAME "Remote Help by Paker"
 !define EXE "Remote Help by Paker.exe"
 !ifndef VERSION
-  !define VERSION "1.6.8"
+  !define VERSION "1.6.9"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\dist\win-unpacked"
