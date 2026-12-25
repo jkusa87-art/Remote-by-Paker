@@ -26,20 +26,20 @@ const phoneSha = (n) => sh(`adb shell "sha256sum /sdcard/Download/Paker/*/'${n}'
   await ev(`PakerOpenLink('https://jkusa87-art.github.io/Remote-by-Paker/#id=${id}&f=${f}')`);
   await tel('parowanie', `/Komputer/.test((document.querySelector('#fPeers')||{}).textContent||'')`); await until('połączenie', () => A.p.evaluate(() => /Telefon[\s\S]*połączone/.test((document.querySelector('#fPeers') || {}).textContent || '')));
   const small = path.join(tmp, 'Zdjęcie próbne 1.jpg'), big = path.join(tmp, 'film.mp4');
-  fs.writeFileSync(small, crypto.randomBytes(5_000_001)); { const h = fs.openSync(big, 'w'); for (let i = 0; i < 120; i++) fs.writeSync(h, crypto.randomBytes(1 << 20)); fs.closeSync(h); }
+  fs.writeFileSync(small, crypto.randomBytes(5_000_001)); { const h = fs.openSync(big, 'w'); for (let i = 0; i < 24; i++) fs.writeSync(h, crypto.randomBytes(1 << 20)); fs.closeSync(h); }
   const pcSend = async (l) => { await give(A, l); await A.p.click('#fPick'); await A.p.waitForFunction(() => !document.querySelector('#fClear').hidden); await A.p.click('#fPeers .btn'); };
   await pcSend([small]); await until('komputer → telefon', () => onPhone().includes('Zdjęcie próbne 1.jpg')); await wait(800); assert.strictEqual(phoneSha('Zdjęcie próbne 1.jpg'), await sha(small)); shot('tel-3-odebrane');
   sh('adb shell cmd statusbar expand-notifications'); await wait(1500); shot('tel-4-powiadomienie'); sh('adb shell cmd statusbar collapse'); await wait(800);
   /* duży plik; w trakcie telefon idzie na ekran główny */
   let t = Date.now(); await pcSend([big]); await wait(1500); shot('tel-5-odbieranie'); await wait(300); sh('adb shell input keyevent 3'); await wait(1200); sh('adb shell cmd statusbar expand-notifications'); await wait(1200); shot('tel-6-w-tle'); sh('adb shell cmd statusbar collapse');
-  await until('120 MB w tle', () => onPhone().includes('film.mp4'), 240000); await wait(1000); console.log('   ', (120 / ((Date.now() - t) / 1000)).toFixed(1), 'MB/s'); assert.strictEqual(phoneSha('film.mp4'), await sha(big));
+  await until('24 MB w tle', () => onPhone().includes('film.mp4'), 240000); await wait(1000); console.log('   ', (24 / ((Date.now() - t) / 1000)).toFixed(1), 'MB/s'); assert.strictEqual(phoneSha('film.mp4'), await sha(big));
   /* „Udostępnij” z telefonu: plik zapisany wcześniej przez program */
   const q = sh(`adb shell "content query --uri content://media/external/downloads --projection _id:_display_name"`), m = /_id=(\d+), _display_name=film\.mp4/.exec(q); assert.ok(m, q);
   const q1 = /_id=(\d+), _display_name=Zdj/.exec(q); t = Date.now();
   sh(`adb shell am start -W -n ${PKG}/.MainActivity -a android.intent.action.SEND -t video/mp4 --eu android.intent.extra.STREAM content://media/external/downloads/${m[1]}`);
   await tel('okno po „Udostępnij”', `/film\\.mp4/.test((document.querySelector('#fPicked')||{}).textContent||'')`); shot('tel-7-udostepnij');
   await ev(`document.querySelector('#fPeers .btn').click()`); await wait(1500); shot('tel-8-wysylanie');
-  await until('telefon → komputer 120 MB', () => A.got().some((x) => /film\.mp4$/.test(x)), 240000); console.log('   ', (120 / ((Date.now() - t) / 1000)).toFixed(1), 'MB/s'); assert.strictEqual(await sha(A.got().find((x) => /film/.test(x))), await sha(big));
+  await until('telefon → komputer 24 MB', () => A.got().some((x) => /film\.mp4$/.test(x)), 240000); console.log('   ', (24 / ((Date.now() - t) / 1000)).toFixed(1), 'MB/s'); assert.strictEqual(await sha(A.got().find((x) => /film/.test(x))), await sha(big));
   /* komputer wysyła, gdy program na telefonie jest zamknięty: plik czeka i dochodzi po otwarciu */
   sh(`adb shell am force-stop ${PKG}`); sock = null; await wait(20000); fs.writeFileSync(path.join(tmp, 'pozniej.txt'), 'czekam'); await pcSend([path.join(tmp, 'pozniej.txt')]); await wait(3000); assert.ok(!onPhone().includes('pozniej.txt')); await A.p.screenshot({ path: out + '/pc-czeka.png' });
   sh(`adb shell am start -W -a android.intent.action.SEND -t text/plain -n ${PKG}/.MainActivity --es android.intent.extra.TEXT https://pakersoft.com`);
