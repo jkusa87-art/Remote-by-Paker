@@ -72,7 +72,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .row.end{justify-content:flex-end}
 .row input{flex:1;width:auto;min-width:120px}
-.modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
+.modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;z-index:2100;padding:12px}
 .dlg{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;width:min(520px,100%);max-height:calc(100vh - 24px);overflow:auto;box-shadow:0 16px 50px #000a}
 .dlg h3{margin:0 0 8px;font-size:17px}
 .dlg p{margin:6px 0}
@@ -91,7 +91,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;
 .msg.me{align-self:flex-end;background:var(--acc);border-color:var(--acc);color:#04101f;border-radius:12px 12px 3px 12px}
 details{margin-top:12px}summary{cursor:pointer;color:var(--mut)}
 .about{font-size:12px;margin-top:14px}
-.toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#0b101a;border:1px solid var(--line);border-radius:14px;padding:9px 18px;z-index:60;box-shadow:0 6px 24px #0008;max-width:min(90vw,640px);text-align:center}
+.toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#0b101a;border:1px solid var(--line);border-radius:14px;padding:9px 18px;z-index:2200;box-shadow:0 6px 24px #0008;max-width:min(90vw,640px);text-align:center}
 /* widok sesji */
 #view{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column}
 body.inview{overflow:hidden}
@@ -144,7 +144,7 @@ body.inview{overflow:hidden}
 .callbox .crow{display:flex;align-items:center;gap:4px;padding:6px 8px}
 .msg.mwarn{align-self:stretch;max-width:none;background:rgba(245,181,61,.14);border-color:var(--warn);color:var(--txt);border-radius:8px;font-size:13px}
 .dlg h3 svg{vertical-align:-3px;color:var(--warn)}
-.intro{position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center}
+.intro{position:fixed;inset:0;z-index:2300;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center}
 .intro img{width:min(220px,50vw);height:auto}.intro h2{margin:6px 0 0}.intro .fl,.intro .btn{width:min(340px,90vw)}
 
 .vpad{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:0 22px calc(18px + env(safe-area-inset-bottom));pointer-events:none;z-index:4}
@@ -188,6 +188,8 @@ body.inview{overflow:hidden}
 #tMinus,#tPlus{font-weight:600;font-size:13px}
 /* wspólna zębatka nie może zasłaniać przycisków zdalnej sesji i terminala */
 body.inview #paker-bar,body.interm #paker-bar{display:none!important}
+/* przyklejona belka z nazwą (paker-theme.js, z-index 1500) nie może zasłaniać paska połączenia ani terminala */
+body.inview #app>header,body.interm #app>header{display:none!important}
 .pw{position:relative;display:flex}.pw input{flex:1;min-width:0;width:100%;padding-right:40px}.pw .ibtn{position:absolute;right:5px;top:50%;transform:translateY(-50%);color:var(--txt)}.row .pw{flex:1}
 /* >>> telefon trzymany bokiem – standard Paker, wspolne/poziom.py */
 @media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
