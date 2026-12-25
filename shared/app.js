@@ -84,6 +84,7 @@
     shield: ic('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
     net: ic('<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/>'),
     term: ic('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M12 15h5"/>'),
+    help: ic('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.5c-.8.4-1.1.9-1.1 1.8M12 17h.01"/>'),
     plug: ic('<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"/>'),
   };
 
@@ -99,7 +100,7 @@
     <section class="card" id="me">
       <h2><span class="dot" id="dot"></span>${T('To urządzenie')} <span class="sp"></span><small id="netState" class="muted"></small></h2>
       <div class="pad">
-        <div class="hero" id="heroBox"><img id="heroImg" src="icon.png" alt=""><p>${T('Podaj osobie, która ma Ci pomóc, ten numer i hasło.')}</p></div>
+        <div class="hero" id="heroBox"><img id="heroImg" src="icon.png" alt=""><p>${T('Podaj osobie, która ma Ci pomóc, ten numer i hasło.')}</p><span class="sp"></span><button class="btn sm" id="howTo">${IC.help} ${T('Jak to działa')}</button></div>
         <div class="kv"><label>${T('Twoje ID')}</label><div class="big" id="myId"></div><button class="ibtn" id="cpId" title="${T('Kopiuj')}">${IC.copy}</button></div>
         <div class="kv"><label>${T('Hasło jednorazowe')}</label><div class="big mono" id="myPw"></div><button class="ibtn" id="cpPw" title="${T('Kopiuj')}">${IC.copy}</button><button class="ibtn" id="newPw" title="${T('Nowe hasło')}">${IC.refresh}</button></div>
         <button class="btn wide" id="showQr">${IC.qr} ${T('Pokaż kod QR do połączenia')}</button>
@@ -235,6 +236,12 @@
   const setPw = (v) => { const i = $('#cPw'); i.value = v; i.saved = !!v; i.reveal(!v && store.get('showPw', true)); };
   eyes(document);
   const info = (title, text) => modal(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row end"><button class="btn pri" data-close="ok">${T('OK')}</button></div>`);
+  /* instrukcja „Jak to działa”: wspólna dla strony i programu (pakersoft.com/pomoc) */
+  $('#howTo').onclick = () => {
+    if (!navigator.onLine) { info(T('Jak to działa'), T('Do obejrzenia instrukcji potrzebny jest internet.')); return; }
+    const u = 'https://pakersoft.com/pomoc/?app=remote&embed=1&lang=' + LANG + '&theme=' + (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+    modal(`<div class="ghead"><h3>${T('Jak to działa')}</h3><button class="ibtn" data-close="" title="${T('Zamknij')}">${IC.x}</button></div><iframe class="guide" src="${esc(u)}" title="${T('Jak to działa')}"></iframe>`);
+  };
   function fmtSize(n) { const u = ['B', 'kB', 'MB', 'GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + ' ' + u[i]; }
   function saveIncoming(f) {
     if (desktop && window.paker.saveFile) return window.paker.saveFile(f.name, f.bytes).then((p) => { if (p) toast(T('Zapisano: {p}', { p }), 5000); });
