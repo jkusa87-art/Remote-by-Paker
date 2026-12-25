@@ -2,7 +2,7 @@
    Okno główne pokazuje wspólny interfejs (app/). Proces główny daje mu: listę ekranów do przechwycenia,
    wstrzykiwanie myszy i klawiatury (Windows: PakerInput.exe, Linux: xdotool), zasłonięcie ekranu,
    pasek sesji, listę programów, akcje systemowe i zapis plików. */
-const { app, nativeTheme, BrowserWindow, ipcMain, Menu, shell, desktopCapturer, screen, clipboard, session, globalShortcut, safeStorage } = require('electron');
+const { app, nativeTheme, nativeImage, BrowserWindow, ipcMain, Menu, shell, desktopCapturer, screen, clipboard, session, globalShortcut, safeStorage, Tray, powerSaveBlocker, net } = require('electron');
 const path = require('path');
 const saveDir = require('./paker-folder')('Pomoc Zdalna', 'Remote Help'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
 const fs = require('fs');
@@ -31,8 +31,35 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (OK_URL.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (OK_URL.test(url)) shell.openExternal(url); } });
+  /* stały dostęp: zamknięcie okna chowa program do zasobnika, żeby komputer pozostał osiągalny */
+  win.on('close', (e) => { if (always.on && !quitting) { e.preventDefault(); win.hide(); } });
   win.on('closed', () => { win = null; lan.stopAll(); if (terms) terms.closeAll(); privacy(false); sessionBar(null); });
 }
+
+/* ---------------- stały dostęp do własnych komputerów ---------------- */
+let always = { on: false }, tray = null, quitting = false, awakeId = null;
+const showWin = () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
+function setAlways(o) {
+  always = { on: !!(o && o.on), awake: !!(o && o.awake), open: String((o && o.open) || 'Open'), quit: String((o && o.quit) || 'Quit') };
+  const wake = always.on && always.awake;
+  if (wake && awakeId === null) awakeId = powerSaveBlocker.start('prevent-app-suspension');
+  if (!wake && awakeId !== null) { powerSaveBlocker.stop(awakeId); awakeId = null; }
+  if (!always.on) { if (tray) tray.destroy(); tray = null; if (win && !win.isVisible()) showWin(); return; }
+  try {
+    if (!tray) { tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: 32, height: 32 })); tray.on('click', showWin); }
+    tray.setToolTip(appTitle());
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: always.open, click: showWin }, { type: 'separator' }, { label: always.quit, click: () => { quitting = true; app.quit(); } }]));
+  } catch { always.on = false; /* brak zasobnika (niektóre Linuksy): okno zamyka się zwyczajnie */ }
+}
+ipcMain.on('always', (e, o) => setAlways(o));
+ipcMain.on('openUrl', (e, u) => { if (/^https:\/\//i.test(String(u))) shell.openExternal(String(u)); });
+/* zapytania do Google (logowanie i ukryty folder programu na Dysku) – tylko te dwa adresy */
+const G_OK = /^https:\/\/(oauth2|www)\.googleapis\.com\/(token|device\/code|(upload\/)?drive\/v3\/files([\/?]|$))/;
+ipcMain.handle('gfetch', async (e, method, url, headers, body) => {
+  if (!G_OK.test(String(url)) || !['GET', 'POST', 'PATCH', 'DELETE'].includes(method)) return { status: 0, text: '' };
+  const r = await net.fetch(String(url), { method, headers: headers || {}, body: body == null ? undefined : String(body), redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(30000) });
+  return { status: r.status, text: await r.text() };
+});
 
 /* ---------------- wstrzykiwanie wejścia ---------------- */
 function helperPath() {
@@ -306,7 +333,8 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+  app.on('second-instance', showWin);
+  app.on('before-quit', () => { quitting = true; });
   app.whenReady().then(() => {
     nativeTheme.themeSource = 'system';
     session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(['media', 'display-capture', 'clipboard-read', 'clipboard-sanitized-write', 'notifications', 'fullscreen'].includes(permission)));

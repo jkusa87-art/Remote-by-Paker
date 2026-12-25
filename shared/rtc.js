@@ -343,10 +343,10 @@
           H.fails.push(Date.now()); H.emit('badpw');
           this.send({ t: 'auth-fail', locked: H.locked() }); this.close('badpw'); return;
         }
-        this.permanent = !!hit.permanent;
+        this.permanent = !!hit.permanent; this.acct = !!hit.acct;
         this._deciding = true; this.send({ t: 'wait' });
         let level = 0;
-        try { level = await o.decide({ session: this, name: this.peerName, os: this.peerOs, want: this.want, permanent: !!hit.permanent }); } catch (e) { level = 0; }
+        try { level = await o.decide({ session: this, name: this.peerName, os: this.peerOs, want: this.want, permanent: !!hit.permanent, acct: !!hit.acct }); } catch (e) { level = 0; }
         this._deciding = false;
         if (this.closedFlag) return;
         if (!level) { this.send({ t: 'denied' }); this.close('denied'); return; }
@@ -357,6 +357,7 @@
         await this._startMedia(0);
         return;
       }
+      if (m.t === 'code' && this._codeCb) { const f = this._codeCb; this._codeCb = null; f(String(m.v || '').slice(0, 12)); return; }
       if (!this.level) return;
       if (m.t === 'sdp' && m.answer) { try { await this.pc.setRemoteDescription({ type: 'answer', sdp: m.answer }); } catch (e) { console.error(e); } return; }
       if (m.t === 'ice' && m.c) { try { await this.pc.addIceCandidate(m.c); } catch (e) { /* nic */ } return; }
@@ -372,6 +373,8 @@
       if (m.t === 'call-ok') { if (this.call) await this.startCall(); return; }
       try { await o.handle(m, this); } catch (e) { console.error(e); }
     }
+    /* dodatkowy kod z aplikacji uwierzytelniającej, zanim host przyzna dostęp */
+    askCode(again) { this.send({ t: 'need-code', again: !!again }); return new Promise((r) => { this._codeCb = r; this.on('closed', () => r('')); }); }
     async _startMedia(i) {
       const o = this.host.o;
       let st;
@@ -480,6 +483,7 @@
       }
       if (m.t === 'auth-fail') { this.close(m.locked ? 'locked' : 'badpw'); return; }
       if (m.t === 'wait') { this.emit('phase', 'wait'); return; }
+      if (m.t === 'need-code') { this.emit('need-code', !!m.again); return; }
       if (m.t === 'denied') { this.close('denied'); return; }
       if (m.t === 'accepted' || m.t === 'level') {
         this.level = m.level; this.caps = m.caps || {}; if (m.displays) this.displays = m.displays;

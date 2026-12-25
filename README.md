@@ -90,6 +90,8 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 
 **Wtyczka na dekodery Enigma2 (`enigma/`):** działa na Zgemmie i innych dekoderach z Enigma2 (procesory ARM i MIPS). Dekoder ma stałe ID i hasło, sam startuje po włączeniu i łączy się bez telefonu, komputera i przekierowania portów. Instalacja: przycisk **Zainstaluj wtyczkę na dekoderze** w terminalu programu albo pakiet `Remote-Enigma2.ipk` z wydania. Na telewizorze (Menu › Wtyczki) widać ID, hasło i stan; pilotem można wyłączyć dostęp, zmienić hasło i dołączyć inne urządzenia z sieci (domyślnie dostępny jest tylko dekoder). Połączenie jest pokazywane na ekranie telewizora.
 
+**Moje komputery (stały dostęp przez konto Google, opcjonalnie):** po zalogowaniu na to samo konto Google na swoich urządzeniach łączysz się z własnymi komputerami jednym kliknięciem, bez ID, hasła i potwierdzania. Stały dostęp włącza się osobno na każdym komputerze, na miejscu. Nowe urządzenie trzeba zatwierdzić kodem na już zaufanym (albo kodem awaryjnym), a dodatkowo można wymagać kodu z aplikacji uwierzytelniającej przy każdym połączeniu. Program działa wtedy obok zegara, uruchamia się z Windows i nie pozwala komputerowi zasnąć. Po restarcie komputer jest osiągalny dopiero po zalogowaniu do Windows. Telefony i telewizory łączą się z komputerami, ale same nadal pytają o zgodę. Wersja w przeglądarce nie ma tej funkcji.
+
 **Terminal SSH i Telnet (program na komputer):** wbudowany, bez PuTTY i innych programów. Dla zdalnego dekodera otwiera się przyciskiem **Terminal** na liście urządzeń, a dla urządzeń we własnej sieci – przyciskiem **Terminal SSH i Telnet** w głównym oknie. Kopiowanie: zaznacz i Ctrl+C (lub prawy przycisk), wklejanie: Ctrl+V. Program pamięta klucz każdego urządzenia i ostrzega, gdy się zmieni; hasła nie są zapisywane. Stąd też jednym przyciskiem instaluje się wtyczkę na dekoderze.
 
 **Rozmowy:** czat tekstowy, przesyłanie plików w obie strony, **rozmowa głosowa** i **rozmowa wideo** w trakcie połączenia (każda strona może zadzwonić, druga odbiera albo odrzuca). Na Androidzie po stronie udostępniającej – rozmowa głosowa.
@@ -120,7 +122,7 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 - Komputer: `cd desktop && npm install && npm start` (na Windows najpierw zbuduj `helper/PakerInput.exe` z `PakerInput.cs`, jak w workflow)
 - Strona: `./sync.sh` i serwuj folder `web/` (https)
 - Android: `./sync.sh && cd android && gradle assembleDebug` (JDK 17 + Android SDK)
-- Testy: `node tests/test.js`, `node tests/signal.test.js`, `sudo node tests/lan.test.js`, `cd desktop && npm install && cd .. && node tests/term.test.js`, `cd enigma && go test .`
+- Testy: `node tests/test.js`, `node tests/signal.test.js`, `node tests/account.test.js`, `sudo node tests/lan.test.js`, `cd desktop && npm install && cd .. && node tests/term.test.js`, `cd enigma && go test .`
 - Wtyczka na dekodery: `enigma/build.sh 1.5.0` → `enigma/dist/paker-remote.ipk`
 - Tłumaczenia: `i18n/*.txt` → `python3 tools/gen-i18n.py`; teksty Androida: `tools/android-strings.py`; instalator: `tools/gen-nsi.py`
 - Ikona i animacja: `python3 art/icon.py`

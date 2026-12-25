@@ -94,7 +94,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Testy
-        run: node tests/test.js
+        run: node tests/test.js && node tests/account.test.js
       - name: Wersja z tagu wydania
         shell: bash
         working-directory: desktop

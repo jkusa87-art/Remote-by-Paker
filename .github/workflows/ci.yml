@@ -15,6 +15,7 @@ jobs:
           node-version: 22
       - run: node tests/test.js
       - run: node tests/signal.test.js
+      - run: node tests/account.test.js
       - run: sudo "$(which node)" tests/lan.test.js
       - run: cd desktop && npm install --ignore-scripts --no-audit --no-fund
       - run: node tests/term.test.js

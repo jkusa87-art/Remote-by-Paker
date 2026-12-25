@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld('paker', {
   uninstall: (id) => ipcRenderer.invoke('uninstall', id),
   action: (a) => ipcRenderer.invoke('action', a),
   saveFile: (name, bytes) => ipcRenderer.invoke('saveFile', name, bytes),
+  gfetch: (method, url, headers, body) => ipcRenderer.invoke('gfetch', method, url, headers, body),
+  openUrl: (u) => ipcRenderer.send('openUrl', String(u)),
+  always: (o) => ipcRenderer.send('always', o),
   canSave: () => sync('canSave'),
   secret: (op, v) => ipcRenderer.invoke('secret', op, v),
   term: {

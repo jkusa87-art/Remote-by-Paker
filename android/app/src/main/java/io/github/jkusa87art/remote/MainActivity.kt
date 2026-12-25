@@ -204,6 +204,14 @@ class MainActivity : Activity() {
         @JavascriptInterface fun version(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
         @JavascriptInterface fun copy(text: String) { runOnUiThread { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Paker Remote", text)) } }
         @JavascriptInterface fun saveFile(name: String, b64: String): String = HostCore.saveDownload(this@MainActivity, name, Base64.decode(b64, Base64.DEFAULT)) ?: ""
+        /** Zapytania do Google (logowanie, ukryty folder programu na Dysku); odpowiedź trafia do window.onPakerHttp. */
+        @JavascriptInterface fun http(id: String, method: String, url: String, headers: String, body: String?) {
+            val key = JSONObject.quote(id)
+            fun done(code: Int, text: String) = runOnUiThread { if (!isDestroyed) web.evaluateJavascript("window.onPakerHttp&&onPakerHttp($key,$code," + JSONObject.quote(text) + ")", null) }
+            if (!GoogleBox.allowed(url)) { done(0, ""); return }
+            GoogleBox.call(method, url, headers, body) { c, t -> done(c, t) }
+        }
+        @JavascriptInterface fun secret(op: String, v: String): String = GoogleBox.secret(op, v)
         @JavascriptInterface fun openUrl(url: String) = this@MainActivity.openUrl(url)
         @JavascriptInterface fun attention() { runOnUiThread { if (!hasWindowFocus()) startActivity(Intent(this@MainActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } }
         @JavascriptInterface fun setLang(code: String) {

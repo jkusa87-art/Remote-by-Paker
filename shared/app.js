@@ -27,6 +27,7 @@
   /* ====================== ustawienia ====================== */
   const cfg = Object.assign({
     id: '', token: '', name: '', permPw: '', unattended: false, unattendedLevel: 2, allow: true,
+    acctOn: false, acctLevel: 3, acctCode: false, awake: true,
     signal: '', turnUrl: '', turnUser: '', turnPass: '', want: 2, maxMin: 0, lanAuto: false,
   }, store.get('cfg', {}));
   if (!cfg.id) { cfg.id = R.newId(); cfg.token = R.hex(crypto.getRandomValues(new Uint8Array(8))); }
@@ -106,6 +107,7 @@
         <div id="hostNote" class="note"></div>
         <div id="andPerm" class="perm" hidden></div>
         <div id="sessions"></div>
+        <div id="mine" hidden></div>
       </div>
     </section>
     <section class="card" id="other">
@@ -336,7 +338,7 @@
   $('#newPw').onclick = () => { otp = R.newPassword(); showPw(); if (backend && backend.passwords) backend.passwords(); };
   $('#allow').checked = !!cfg.allow;
 
-  function passwords() { const a = [{ pw: otp, permanent: false }]; if (cfg.permPw) a.push({ pw: cfg.permPw, permanent: true }); return a; }
+  function passwords() { const a = [{ pw: otp, permanent: false }]; if (cfg.permPw) a.push({ pw: cfg.permPw, permanent: true }); if (A && A.member && cfg.acctOn) a.push({ pw: A.hostPassword(cfg.id), permanent: false, acct: desktop }); return a; }
   function setNet(state) {
     const d = $('#dot'); d.className = 'dot ' + state;
     $('#netState').textContent = { on: T('gotowe do połączeń'), off: T('łączenie z siecią…'), stop: T('połączenia wyłączone') }[state] || '';
@@ -344,6 +346,7 @@
 
   /* --- prośba o dostęp: decyzja osoby przy tym urządzeniu --- */
   function decide(req) {
+    if (req.acct) return acctDecide(req);
     if (req.permanent && cfg.unattended) return Promise.resolve(Math.min(cfg.unattendedLevel, maxLevel));
     if (desktop && window.paker.attention) window.paker.attention();
     if (android && window.PakerAndroid.attention) window.PakerAndroid.attention();
@@ -377,7 +380,7 @@
   function lanAskGone(alive) { if (lanAskSid && !alive(lanAskSid) && modal.close) modal.close('0'); }
 
   /* --- zaplecze hosta: JS (komputer, strona) albo natywne (Android) --- */
-  let backend = null;
+  let backend = null, A = null; /* A = konto „Moje komputery” */
   class JsBackend {
     constructor() { this.h = null; this.listeners = {}; this.clipLast = ''; }
     on(e, f) { (this.listeners[e] = this.listeners[e] || []).push(f); }
@@ -462,7 +465,7 @@
       if (s.lanAsk) return;
       if (!window.paker.lan.nets().length) { no('nonet'); return; }
       s.lanAsk = true;
-      const ok = s.lanOk || (s.permanent && cfg.unattended && cfg.lanAuto) || await askLan(s.src, s.peerName);
+      const ok = s.lanOk || (s.permanent && cfg.unattended && cfg.lanAuto) || s.acct || await askLan(s.src, s.peerName);
       s.lanAsk = false;
       if (!ok || s.level < 3 || s.closedFlag) { no('denied'); return; }
       s.lanOk = true; s.send({ t: 'lan', ok: true, nets: window.paker.lan.nets() }); this.emit('change');
@@ -732,6 +735,171 @@
   }
   $('#recentMore').onclick = () => { recentOpen = !recentOpen; renderRecent(); };
   renderRecent();
+  /* ====================== moje komputery: stały dostęp przez konto Google ====================== */
+  const AC = window.PakerAccount;
+  const acctSecret = (op, v) => (desktop ? window.paker.secret(op, v) : Promise.resolve(window.PakerAndroid.secret(op, v)));
+  const acctCan = !!((desktop && window.paker.gfetch && window.paker.canSave()) || (android && window.PakerAndroid.http));
+  const openWeb = (u) => { if (desktop) window.paker.openUrl(u); else window.PakerAndroid.openUrl(u); };
+  const httpWait = {};
+  window.onPakerHttp = (id, status, text) => { const f = httpWait[id]; delete httpWait[id]; if (f) f({ status, text }); };
+  const acctHttp = (method, url, headers, body) => (desktop ? window.paker.gfetch(method, url, headers, body)
+    : new Promise((res) => { const id = R.hex(crypto.getRandomValues(new Uint8Array(12))); httpWait[id] = res; window.PakerAndroid.http(id, method, url, JSON.stringify(headers || {}), body == null ? '' : body); }));
+  const acctErr = (e) => ({ net: T('Nie udało się połączyć z Google. Spróbuj ponownie.'), denied: T('Logowanie odrzucone.'), expired: T('Kod wygasł. Spróbuj ponownie.'), scope: T('Bez zgody na folder programu na Dysku Google lista komputerów nie zadziała.'), other: T('To inne konto Google niż dotychczas. Najpierw się wyloguj.'), badcode: T('Na zaufanym urządzeniu wpisano inny kod. Spróbuj ponownie.') }[e && e.message] || T('Nie udało się połączyć z Google. Spróbuj ponownie.'));
+  /* zdalna osoba nie może włączyć stałego dostępu za plecami właściciela */
+  function acctBlocked() {
+    if (!backend || !backend.sessions().length) return false;
+    info(T('Moje komputery'), T('Ktoś jest teraz połączony z tym urządzeniem. Dla bezpieczeństwa najpierw zakończ połączenie.')); return true;
+  }
+  function acctApply() {
+    if (!A) return;
+    if (!A.member && (cfg.acctOn || cfg.acctCode)) { cfg.acctOn = false; cfg.acctCode = false; store.set('acctTotp', ''); saveCfg(); }
+    if (desktop) window.paker.always({ on: A.member && cfg.acctOn, awake: cfg.awake, open: T('Otwórz program'), quit: T('Zakończ (wyłącza stały dostęp)') });
+    if (backend && backend.passwords) backend.passwords();
+  }
+  /* połączenie z własnego urządzenia: bez pytania, ewentualnie z kodem z aplikacji */
+  async function acctDecide(req) {
+    if (!cfg.acctOn || !A || !A.member) return 0;
+    if (cfg.acctCode) {
+      const sec = await acctSecret('dec', store.get('acctTotp', '')); let ok = false;
+      for (let i = 0; sec && !ok && i < 3; i++) {
+        const v = await req.session.askCode(i > 0); if (req.session.closedFlag) return 0;
+        const step = await AC.totpCheck(sec, v, store.get('acctStep', 0));
+        if (step) { store.set('acctStep', step); ok = true; } else req.session.host.fails.push(Date.now());
+      }
+      if (!ok) return 0;
+    }
+    const log = store.get('acctLog', []); log.unshift({ n: req.name, o: req.os, t: Date.now() }); store.set('acctLog', log.slice(0, 50));
+    return Math.min(cfg.acctLevel, maxLevel);
+  }
+  function renderMine() {
+    const box = $('#mine'); if (!acctCan || !A) { box.hidden = true; return; } box.hidden = false;
+    if (!A.member) { box.innerHTML = `<button class="btn wide" id="mineIn" type="button">${IC.screen} ${T('Moje komputery – zaloguj się przez Google')}</button>`; $('#mineIn').onclick = acctStart; return; }
+    const list = A.devices.filter((d) => !d.me && d.host), all = renderMine.all, shown = all ? list : list.slice(0, 3);
+    box.innerHTML = `<h3>${T('Moje komputery')}</h3>${A.requests.length ? `<button class="btn wide pri" id="mineReq" type="button">${IC.shield} ${T('Nowe urządzenie prosi o dostęp')}</button>` : ''}<ul class="list">${shown.map((d, i) => `<li><span class="dot${A.alive(d) ? ' on' : ''}"></span><button class="rc" type="button" data-m="${i}"><b>${esc(d.name || R.fmtId(d.id))}</b><small>${esc(OS_NAME[d.os] || d.os)} · ${A.alive(d) ? T('włączony') : T('ostatnio: {t}', { t: new Date(d.seen).toLocaleString(LANG, { dateStyle: 'short', timeStyle: 'short' }) })}</small></button></li>`).join('') || `<li class="empty muted">${T('Zaloguj się na to samo konto na drugim komputerze i włącz tam stały dostęp.')}</li>`}</ul>
+      ${list.length > 3 ? `<button class="more" id="mineMore" type="button">${all ? T('Pokaż mniej') : T('Pokaż więcej')}</button>` : ''}<button class="btn wide" id="mineSet" type="button">${IC.screen} ${T('Konto i stały dostęp')}${A.needLogin ? ' ⚠' : ''}</button>`;
+    $$('[data-m]', box).forEach((b) => { b.onclick = () => { const d = shown[Number(b.dataset.m)]; connectTo(d.id, A.hostPassword(d.id), 3); }; });
+    if ($('#mineMore')) $('#mineMore').onclick = () => { renderMine.all = !all; renderMine(); };
+    if ($('#mineReq')) $('#mineReq').onclick = acctApprove;
+    $('#mineSet').onclick = acctWindow;
+  }
+  const showCode = (title, text, code) => modal(`<h3>${title}</h3><p>${text}</p><div class="codebig">${esc(AC.fmtCode(code))}</div><div class="row end"><button class="btn" id="cdCp">${IC.copy} ${T('Kopiuj')}</button><button class="btn pri" data-close="1">${T('Zapisałem(-am) kod')}</button></div>`, (d) => { $('#cdCp', d).onclick = () => copy(AC.fmtCode(code)); });
+  const showRecovery = (code) => showCode(T('Kod awaryjny'), T('Zapisz lub wydrukuj ten kod i schowaj go w domu. Tylko nim odzyskasz dostęp, gdy stracisz wszystkie zaufane urządzenia. Nikomu go nie podawaj.'), code);
+  async function acctLogin() {
+    let fail = null;
+    const r = await modal(`<h3>${T('Moje komputery – zaloguj się przez Google')}</h3><p>${T('Ten kod wpisz lub potwierdź na stronie Google:')}</p><div class="codebig" id="gCode">…</div>
+      <div class="warn">${T('Loguj się tylko na własne konto. Jeśli ktoś podaje Ci swoje konto Google albo prosi o kod z tego okna – to oszustwo.')}</div>
+      <div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" id="gOpen" disabled>${T('Otwórz stronę Google')}</button></div>`, (d, close) => {
+      A.signIn((x) => { if (!$('#gCode', d)) return; $('#gCode', d).textContent = x.code; const b = $('#gOpen', d); b.disabled = false; b.onclick = () => openWeb(isTv ? 'https://www.google.com/device' : x.url); }).then(() => close('ok'), (e) => { if (e.message !== 'cancel') { fail = e; close(null); } });
+    });
+    if (r !== 'ok') { A.cancel(); if (fail) await info(T('Moje komputery'), acctErr(fail)); return false; }
+    return true;
+  }
+  async function acctStart() {
+    if (acctBlocked()) return;
+    if (!A.signed || A.needLogin) { if (!await acctLogin()) return; }
+    try {
+      if (!A.member) {
+        if (!await A.hasNetwork()) await showRecovery(await A.create());
+        else if (!await acctJoin()) { renderMine(); return; }
+      }
+    } catch (e) { await info(T('Moje komputery'), acctErr(e)); return; }
+    acctApply(); renderMine();
+    if (desktop && maxLevel >= 2 && !cfg.acctOn) await acctWindow();
+  }
+  async function acctJoin() {
+    const code = await A.ask(); let t = 0, fail = null, stop = false;
+    const v = await modal(`<h3>${T('Potwierdź na zaufanym urządzeniu')}</h3><p>${T('Otwórz Pomoc Zdalną na urządzeniu, które już należy do Twojej sieci, i wpisz tam ten kod:')}</p><div class="codebig">${AC.fmtCode(code)}</div><p class="muted">${T('Czekam na potwierdzenie…')}</p>
+      <div class="row end"><button class="btn" id="jRec">${T('Mam kod awaryjny')}</button><button class="btn" data-close="">${T('Anuluj')}</button></div>`, (d, close) => {
+      const poll = async () => { if (stop) return; try { if (await A.pollJoin()) { close('ok'); return; } } catch (e) { if (['expired', 'badcode', 'login'].includes(e.message)) { fail = e; close(null); return; } } if (!stop) t = setTimeout(poll, 5000); };
+      t = setTimeout(poll, 5000); $('#jRec', d).onclick = () => close('rec');
+    });
+    stop = true; clearTimeout(t);
+    if (v === 'ok') return true;
+    if (fail) { await info(T('Moje komputery'), acctErr(fail)); return false; }
+    if (v !== 'rec') { await A.cancelJoin(); return A.member; }
+    return acctRecover();
+  }
+  async function acctRecover() {
+    let done = false;
+    const v = await modal(`<h3>${T('Kod awaryjny')}</h3><p>${T('Wpisz 24 znaki zapisane przy pierwszym uruchomieniu.')}</p><input id="rcIn" class="codein" maxlength="40" autofocus autocomplete="off" spellcheck="false"><p class="bad" id="rcBad" hidden>${T('Nieprawidłowy kod.')}</p>
+      <div class="row"><button class="btn danger" data-close="reset">${T('Nie mam kodu – zacznij od nowa')}</button><span class="sp"></span><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" id="rcOk">OK</button></div>`, (d, close) => {
+      $('#rcOk', d).onclick = async () => { $('#rcOk', d).disabled = true; try { done = await A.recover($('#rcIn', d).value); } catch (e) { done = false; } if (done) close('ok'); else if ($('#rcBad', d)) { $('#rcBad', d).hidden = false; $('#rcOk', d).disabled = false; } };
+    });
+    if (done) return true;
+    if (v === 'reset') {
+      const y = await modal(`<h3>${T('Nie mam kodu – zacznij od nowa')}</h3><div class="warn">${T('Wszystkie dotychczasowe urządzenia stracą stały dostęp. Na każdym komputerze trzeba będzie zalogować się ponownie, na miejscu.')}</div><div class="row end"><button class="btn pri" data-close="">${T('Anuluj')}</button><button class="btn danger" data-close="y">${T('Zacznij od nowa')}</button></div>`);
+      if (y === 'y') { await showRecovery(await A.create(true)); return true; }
+    }
+    await A.cancelJoin(); return false;
+  }
+  async function acctApprove() {
+    const q = A.requests[0]; if (!q || acctBlocked()) return;
+    const v = await modal(`<h3>${IC.shield} ${T('Nowe urządzenie prosi o dostęp')}</h3><p><b>${esc(q.name || T('(bez nazwy)'))}</b> · ${esc(OS_NAME[q.os] || q.os)}</p><p>${T('Wpisz kod widoczny na ekranie nowego urządzenia. Musisz mieć je przed sobą.')}</p>
+      <div class="warn">${T('Jeśli kod podał Ci ktoś przez telefon lub wiadomość – odrzuć. Ta osoba dostałaby stały dostęp do wszystkich Twoich komputerów.')}</div>
+      <input id="apIn" class="codein" maxlength="20" autofocus autocomplete="off" spellcheck="false"><p class="bad" id="apBad" hidden>${T('Nieprawidłowy kod.')}</p>
+      <div class="row end"><button class="btn danger" data-close="no">${T('Odrzuć')}</button><button class="btn pri" id="apOk">${T('Dodaj urządzenie')}</button></div>`, (d, close) => {
+      $('#apIn', d).oninput = () => { $('#apBad', d).hidden = true; };
+      $('#apOk', d).onclick = async () => { const b = $('#apOk', d); b.disabled = true; let ok = false; try { ok = await A.approve(q.rid, $('#apIn', d).value); } catch (e) { close('gone'); return; } if (ok) close('ok'); else { $('#apBad', d).hidden = false; b.disabled = false; } };
+    });
+    if (v === 'no') await A.reject(q.rid).catch(() => {});
+    if (v === 'ok') toast(T('Gotowe.'));
+    if (v === 'gone') info(T('Moje komputery'), acctErr({ message: 'expired' }));
+  }
+  async function acctWindow() {
+    if (A.needLogin) { if (acctBlocked() || !await acctLogin()) return; A.sync().catch(() => {}); }
+    const host = desktop && maxLevel >= 2, log = store.get('acctLog', []), fmt = (t) => new Date(t).toLocaleString(LANG, { dateStyle: 'short', timeStyle: 'short' });
+    const v = await modal(`<h3>${T('Konto i stały dostęp')}</h3><p class="muted">${esc(A.email)}</p>
+      ${host ? `<label class="chk"><input type="checkbox" id="aOn"${cfg.acctOn ? ' checked' : ''}> <span><b>${T('Stały dostęp do tego komputera z moich urządzeń, bez potwierdzania')}</b></span></label>
+      <div id="aMore"><label class="fl">${T('Poziom dostępu')}<select id="aLv">${[1, 2, 3].filter((l) => l <= maxLevel).map((l) => `<option value="${l}"${l === cfg.acctLevel ? ' selected' : ''}>${LVL[l]}</option>`).join('')}</select></label>
+      <label class="chk"><input type="checkbox" id="aWake"${cfg.awake ? ' checked' : ''}> <span>${T('Nie pozwalaj temu komputerowi zasnąć')}</span></label>
+      <label class="chk"><input type="checkbox" id="aCode"${cfg.acctCode ? ' checked' : ''}> <span>${T('Przy każdym połączeniu pytaj o kod z aplikacji (np. Google Authenticator)')}</span></label>
+      <small class="muted">${T('Program uruchamia się razem z systemem, a po zamknięciu okna działa dalej obok zegara. Po restarcie komputer jest dostępny dopiero po zalogowaniu do Windows.')}</small></div>` : `<p class="muted">${desktop ? T('Na tym systemie druga osoba może tylko oglądać ekran.') : T('Z tego urządzenia połączysz się ze swoimi komputerami. Ono samo nadal pyta o zgodę przy każdym połączeniu.')}</p>`}
+      <h3>${T('Zaufane urządzenia')}</h3><ul class="list">${A.devices.map((d, i) => `<li><span class="dot${A.alive(d) ? ' on' : ''}"></span><span class="rc"><b>${esc(d.name)}${d.me ? ' (' + T('to urządzenie') + ')' : ''}</b></span>${d.me ? '' : `<button class="btn sm danger" data-x="${i}">${T('Usuń')}</button>`}</li>`).join('')}</ul>
+      ${log.length ? `<details><summary>${T('Ostatnie wejścia na ten komputer')}</summary>${log.slice(0, 10).map((x) => `<div class="prow"><span>${esc(x.n || T('(bez nazwy)'))}</span><small class="muted">${esc(fmt(x.t))}</small></div>`).join('')}</details>` : ''}
+      <div class="row"><button class="btn sm danger" data-close="out">${T('Wyloguj')}</button><button class="btn sm" data-close="rec">${T('Nowy kod awaryjny')}</button><span class="sp"></span><button class="btn" data-close="">${T('Zamknij')}</button>${host ? `<button class="btn pri" id="aOk">${T('Zapisz')}</button>` : ''}</div>`, (d, close) => {
+      $$('[data-x]', d).forEach((b) => { b.onclick = () => close('x' + b.dataset.x); });
+      if (!host) return;
+      const on = $('#aOn', d), more = () => { $('#aMore', d).hidden = !on.checked; }; on.onchange = more; more();
+      $('#aOk', d).onclick = () => { acctWindow.set = { on: on.checked, lv: Number($('#aLv', d).value), wake: $('#aWake', d).checked, code: on.checked && $('#aCode', d).checked }; close('save'); };
+    });
+    if (!v || acctBlocked()) return;
+    try {
+      if (v === 'save') { const s = acctWindow.set; if (s.code && !cfg.acctCode && !await acctTotp()) s.code = false; Object.assign(cfg, { acctOn: s.on, acctLevel: s.lv, awake: s.wake, acctCode: s.code }); if (s.on) { cfg.allow = true; $('#allow').checked = true; if (backend && !backend.h) startHost(); if (window.paker.platform() === 'win32') window.paker.loginItem(true); } if (!s.code) store.set('acctTotp', ''); saveCfg(); acctApply(); await A.sync(); toast(T('Zapisano')); return; }
+      if (v === 'out') { await A.signOut(); acctApply(); renderMine(); return; }
+      if (v === 'rec') { await showRecovery(await A.newRecovery()); return; }
+      const dv = A.devices[Number(v.slice(1))];
+      const y = await modal(`<h3>${T('Usunąć urządzenie {n}?', { n: esc(dv.name) })}</h3><p>${T('Straci dostęp do wszystkich Twoich komputerów. Pozostałe dostaną nowy klucz same, gdy tylko będą włączone, a Ty dostaniesz nowy kod awaryjny.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn danger" data-close="y">${T('Usuń')}</button></div>`);
+      if (y === 'y') { const code = await A.remove(dv.tag); acctApply(); await showRecovery(code); }
+    } catch (e) { info(T('Moje komputery'), acctErr(e)); }
+  }
+  async function acctTotp() {
+    const sec = AC.newTotp(); let ok = false;
+    await modal(`<h3>${T('Kod z aplikacji')}</h3><p>${T('Zeskanuj ten kod aplikacją uwierzytelniającą w telefonie, a potem przepisz 6 cyfr.')}</p><div class="qrsm" id="tQr"></div><p class="center muted mono">${sec.replace(/(.{4})/g, '$1 ')}</p>
+      <input id="tIn" class="codein" inputmode="numeric" maxlength="7" autofocus autocomplete="off"><p class="bad" id="tBad" hidden>${T('Nieprawidłowy kod.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" id="tOk">OK</button></div>`, (d, close) => {
+      $('#tQr', d).appendChild(qrCanvas(AC.totpUri(sec, cfg.name || 'PC'), 280));
+      $('#tOk', d).onclick = async () => { const st = await AC.totpCheck(sec, $('#tIn', d).value, 0); if (st) { store.set('acctStep', st); ok = true; close('ok'); } else $('#tBad', d).hidden = false; };
+    });
+    if (ok) store.set('acctTotp', await acctSecret('enc', sec));
+    return ok;
+  }
+  if (acctCan) (async () => {
+    const a = new AC.Account({
+      http: acctHttp,
+      client: async () => { /* odczyt jako tekst, bez uruchamiania; ostatnie dobre dane zostają na wypadek przerwy strony */
+        try { const t = await (await fetch('https://pakersoft.com/wideo/config.js', { cache: 'no-cache', credentials: 'omit' })).text(), g = (k) => (new RegExp('\\b' + k + ":\\s*'([\\w.-]+)'").exec(t) || [])[1]; const c = { id: g('TV_CLIENT_ID'), key: g('TV_CLIENT_SECRET') }; if (c.id && c.key) { store.set('acctApp', c); return c; } } catch (e) { /* niżej */ }
+        return store.get('acctApp', null);
+      },
+      load: async () => { const v = store.get('acct', ''); if (!v) return null; try { return JSON.parse(await acctSecret('dec', v)); } catch (e) { return null; } },
+      save: async (s) => { store.set('acct', s ? await acctSecret('enc', JSON.stringify(s)) : ''); },
+      me: () => ({ id: cfg.id, name: cfg.name || 'PC', os: myOs, host: !!(desktop && cfg.acctOn) }),
+    });
+    await a.init(); A = a; let had = 0;
+    A.onchange = () => { acctApply(); renderMine(); if (A.requests.length > had) { if (desktop && !(backend && backend.sessions().length)) window.paker.attention(); if ($('#modal').hidden && !C) acctApprove(); } had = A.requests.length; };
+    acctApply(); renderMine();
+    /* w tle co minutę, przy otwartym oknie co 20 s */
+    let last = 0; const tick = () => { if (!A.member || A.needLogin || Date.now() - last < (document.hidden || !document.hasFocus() ? 60000 : 20000)) return; last = Date.now(); A.sync().catch(() => {}); };
+    setInterval(tick, 5000); tick();
+  })();
   /* zapamiętane hasło: jedno kliknięcie na liście łączy od razu */
   const canSave = !!(desktop && window.paker.canSave && window.paker.canSave());
   $('#saveRow').hidden = !canSave;
@@ -796,6 +964,10 @@
       }
       if (m.level < want) toast(T('Druga osoba przyznała mniejszy dostęp: {l}', { l: LVL[m.level] }), 5000);
     });
+    c.on('need-code', async (again) => {
+      let v = ''; const ok = await modal(`<h3>${IC.shield} ${T('Kod z aplikacji')}</h3><p>${T('Ten komputer wymaga 6-cyfrowego kodu z aplikacji uwierzytelniającej w telefonie.')}</p>${again ? `<p class="bad">${T('Nieprawidłowy kod.')}</p>` : ''}<input id="ncIn" class="codein" inputmode="numeric" maxlength="7" autocomplete="one-time-code" autofocus><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="1">OK</button></div>`, (d) => { const i = $('#ncIn', d); i.oninput = () => { v = i.value; }; i.onkeydown = (e) => { if (e.key === 'Enter') $('.pri', d).click(); }; });
+      if (C !== c) return; if (ok) c.send({ t: 'code', v }); else c.close('local');
+    });
     c.on('level', (m) => { toolbar(); toast(T('Zmieniono poziom dostępu: {l}', { l: LVL[m.level] }), 4000); });
     c.on('stream', (st) => { vid.srcObject = st; vid.play().catch(() => {}); });
     vid.onplaying = () => { $('#vmsg').hidden = true; };
@@ -818,6 +990,7 @@
     c.on('guard', (m) => { $('#vguard').hidden = !m.on; toolbar(); });
     c.on('closed', (r) => {
       if (C !== c) return;
+      if ($('#ncIn') && modal.close) modal.close(null);
       if (TM && TM.o.own === c) closeTerm(); lanEnd(c); C = null; vid.srcObject = null; exitFull();
       $('#view').hidden = true; $('#home').hidden = false; document.body.classList.remove('inview');
       if (r !== 'local') info(T('Połączenie zakończone'), REASON[r] || REASON.remote);
@@ -1332,7 +1505,7 @@
         const restart = $('#sSig', d).value.trim() !== cfg.signal || $('#sTurn', d).value.trim() !== cfg.turnUrl;
         Object.assign(cfg, { name: $('#sName', d).value.trim(), permPw: perm, unattended: $('#sUn', d).checked && !!perm, unattendedLevel: Number($('#sUnLv', d).value), maxMin: Number($('#sMax', d).value) || 0, lanAuto: !!($('#sLan', d) && $('#sLan', d).checked && $('#sUn', d).checked && perm), signal: $('#sSig', d).value.trim(), turnUrl: $('#sTurn', d).value.trim(), turnUser: $('#sTu', d).value, turnPass: $('#sTp', d).value });
         if ($('#sLogin', d)) window.paker.loginItem($('#sLogin', d).checked);
-        saveCfg(); close(null); toast(T('Zapisano'));
+        saveCfg(); close(null); toast(T('Zapisano')); if (A) A.sync().catch(() => {});
         if (backend && backend.passwords) backend.passwords();
         if (restart && backend && cfg.allow && (desktop || android)) { backend.stop(); backend.start(); }
         else if (backend && backend.h) { backend.h.o.name = cfg.name; }
@@ -1351,5 +1524,5 @@
     setTimeout(() => $('#introGo', ov).focus(), 50);
   }
   window.addEventListener('beforeunload', () => { if (C) C.close('local'); if (backend && backend.h) backend.stop(); });
-  window.PakerRemoteApp = { connectTo, cfg, get otp() { return otp; }, get backend() { return backend; }, get ctl() { return C; } };
+  window.PakerRemoteApp = { connectTo, cfg, get otp() { return otp; }, get backend() { return backend; }, get ctl() { return C; }, get account() { return A; } };
 })();
