@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Assistenza remota by Paker</string>
+    <string name="app_name">Assistenza e accesso remoto by Paker</string>
     <string name="no_camera">Nessun permesso per la fotocamera: puoi caricare una foto del codice.</string>
     <string name="no_projection">La condivisione dello schermo non è stata consentita: connessione rifiutata.</string>
     <string name="ch_host">Assistenza remota</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Remote Help by Paker</string>
+    <string name="app_name">Remote Help and Access by Paker</string>
     <string name="no_camera">No camera permission – you can load a picture of the code.</string>
     <string name="no_projection">Screen sharing was not allowed, so the connection was declined.</string>
     <string name="ch_host">Remote help</string>

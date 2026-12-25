@@ -21,7 +21,7 @@ Priority: optional
 Maintainer: PakerSoft.com <PakerSoft@gmail.com>
 Homepage: https://pakersoft.com
 License: GPL-3.0
-Description: Remote Help by Paker - reach this receiver from anywhere (web panel, SSH, FTP)
+Description: Remote Help and Access by Paker - reach this receiver from anywhere (web panel, SSH, FTP)
 C
 printf '2.0\n' > "$W/debian-binary"
 T="--owner=0 --group=0 --numeric-owner --sort=name --mtime=@1767225600 --format=gnu"

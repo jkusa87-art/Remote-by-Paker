@@ -1,4 +1,4 @@
-/* Pomoc Zdalna by Paker — interfejs (komputer: Electron, Android: WebView, strona: przeglądarka) */
+/* Pomoc i Dostęp Zdalny by Paker — interfejs (komputer: Electron, Android: WebView, strona: przeglądarka) */
 (function () {
   'use strict';
   const R = window.PakerRTC;
@@ -618,7 +618,7 @@
     el.hidden = false;
     el.innerHTML = `<div class="prow"><span>${st.access ? '✔' : '✖'} ${T('Sterowanie dotykiem (usługa ułatwień dostępu)')}</span>${st.access ? '' : `<button class="btn sm" id="pAcc">${T('Włącz')}</button>`}</div>
       ${st.notif === false ? `<div class="prow"><span>✖ ${T('Powiadomienia (potrzebne, by działać w tle)')}</span><button class="btn sm" id="pNot">${T('Włącz')}</button></div>` : ''}
-      ${st.access ? '' : `<small class="muted">${T('Bez tej usługi druga osoba będzie tylko widzieć ekran. Jeśli Android jej nie pokazuje: Ustawienia › Aplikacje › Pomoc Zdalna › ⋮ › Zezwól na ustawienia z ograniczeniami.')}</small>`}`;
+      ${st.access ? '' : `<small class="muted">${T('Bez tej usługi druga osoba będzie tylko widzieć ekran. Jeśli Android jej nie pokazuje: Ustawienia › Aplikacje › Pomoc i Dostęp Zdalny › ⋮ › Zezwól na ustawienia z ograniczeniami.')}</small>`}`;
     const a = $('#pAcc', el); if (a) a.onclick = () => window.PakerAndroid.openAccessibility();
     const n = $('#pNot', el); if (n) n.onclick = () => window.PakerAndroid.askNotifications();
   }
@@ -817,7 +817,7 @@
   }
   async function acctJoin() {
     const code = await A.ask(); let t = 0, fail = null, stop = false;
-    const v = await modal(`<h3>${T('Potwierdź na zaufanym urządzeniu')}</h3><p>${T('Otwórz Pomoc Zdalną na urządzeniu, które już należy do Twojej sieci, i wpisz tam ten kod:')}</p><div class="codebig">${AC.fmtCode(code)}</div><p class="muted">${T('Czekam na potwierdzenie…')}</p>
+    const v = await modal(`<h3>${T('Potwierdź na zaufanym urządzeniu')}</h3><p>${T('Otwórz program Pomoc i Dostęp Zdalny na urządzeniu, które już należy do Twojej sieci, i wpisz tam ten kod:')}</p><div class="codebig">${AC.fmtCode(code)}</div><p class="muted">${T('Czekam na potwierdzenie…')}</p>
       <div class="row end"><button class="btn" id="jRec">${T('Mam kod awaryjny')}</button><button class="btn" data-close="">${T('Anuluj')}</button></div>`, (d, close) => {
       const poll = async () => { if (stop) return; try { if (await A.pollJoin()) { close('ok'); return; } } catch (e) { if (['expired', 'badcode', 'login'].includes(e.message)) { fail = e; close(null); return; } } if (!stop) t = setTimeout(poll, 5000); };
       t = setTimeout(poll, 5000); $('#jRec', d).onclick = () => close('rec');

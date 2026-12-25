@@ -1,4 +1,4 @@
-# Prywatność / Privacy — Pomoc Zdalna by Paker
+# Prywatność / Privacy — Pomoc i Dostęp Zdalny by Paker
 
 **PL.** Program nie wymaga konta, nie ma reklam śledzących ani statystyk. Obraz ekranu, polecenia, czat, schowek i pliki płyną bezpośrednio między dwoma urządzeniami (WebRTC, szyfrowane) i nigdzie nie są zapisywane poza urządzeniem, które je odbiera. Wiadomości łączące idą przez publiczne brokery MQTT (EMQX, HiveMQ) zaszyfrowane (AES-GCM) i pod tematem będącym skrótem ID – broker nie widzi ID, hasła ani treści. Serwery STUN (Google, Cloudflare) widzą adres IP, żeby ustalić trasę połączenia. ID, nazwa urządzenia, stałe hasło i lista ostatnich połączeń są zapisane tylko lokalnie. Pasek u dołu programu pobiera listę innych programów Paker ze strony pakersoft.com. Na Androidzie usługa ułatwień dostępu działa wyłącznie podczas zaakceptowanego połączenia i niczego nie zbiera.
 

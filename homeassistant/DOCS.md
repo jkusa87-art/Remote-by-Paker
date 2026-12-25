@@ -1,9 +1,9 @@
-# Remote Help by Paker / Pomoc Zdalna by Paker
+# Remote Help and Access by Paker / Pomoc i Dostęp Zdalny by Paker
 
 ## Polski
 1. Uruchom dodatek i włącz „Pokaż na pasku bocznym”.
 2. Otwórz jego stronę. Zobaczysz ID, hasło i kod QR.
-3. Na telefonie z Androidem zainstaluj **Pomoc Zdalna by Paker** (PakerSoft.com) i zeskanuj w niej kod QR.
+3. Na telefonie z Androidem zainstaluj **Pomoc i Dostęp Zdalny by Paker** (PakerSoft.com) i zeskanuj w niej kod QR.
 4. Zaloguj się do Home Assistanta jak zwykle.
 
 - Połączenie jest szyfrowane i idzie prosto między telefonem a domem. Nie trzeba przekierowywać portów ani zakładać konta.
@@ -15,7 +15,7 @@
 ## English
 1. Start the add-on and turn on “Show in sidebar”.
 2. Open its page to see the ID, password and QR code.
-3. Install **Remote Help by Paker** (PakerSoft.com) on your Android phone and scan the QR code with it.
+3. Install **Remote Help and Access by Paker** (PakerSoft.com) on your Android phone and scan the QR code with it.
 4. Sign in to Home Assistant as usual.
 
 - The connection is encrypted and goes directly between the phone and your home. No port forwarding, no account.

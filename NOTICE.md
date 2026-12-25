@@ -1,4 +1,4 @@
-# Pomoc Zdalna by Paker
+# Pomoc i Dostęp Zdalny by Paker
 
 Copyright © 2026 PakerSoft (pakersoft.com). Licencja GNU GPL v3 (`LICENSE.txt`).
 

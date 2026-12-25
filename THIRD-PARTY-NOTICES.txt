@@ -1,4 +1,4 @@
-Pomoc Zdalna by Paker / Remote Help by Paker – składniki obce / third-party components
+Pomoc i Dostęp Zdalny by Paker / Remote Help and Access by Paker – składniki obce / third-party components
 
 qrcode-generator (shared/qrcode.js) – MIT License – Copyright (c) 2009 Kazuhiko Arase
   https://github.com/kazuhikoarase/qrcode-generator

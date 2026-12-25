@@ -1,4 +1,4 @@
-// Pomoc Zdalna by Paker – program dla dekoderów z Enigma2 (Zgemma i inne).
+// Pomoc i Dostęp Zdalny by Paker – program dla dekoderów z Enigma2 (Zgemma i inne).
 // Ten sam protokół co shared/rtc.js i shared/lan.js: strona udostępniająca bez obrazu, tylko dostęp do usług dekodera.
 package main
 
@@ -120,7 +120,7 @@ func main() {
 			os.Exit(1)
 		}
 		if flag.Arg(0) == "show" {
-			fmt.Printf("\n  Pomoc Zdalna by Paker / Remote Help by Paker %s\n\n  ID:                %s\n  Hasło / Password:  %s\n\n", version, fmtID(c.ID), c.Password)
+			fmt.Printf("\n  Pomoc i Dostęp Zdalny by Paker / Remote Help and Access by Paker %s\n\n  ID:                %s\n  Hasło / Password:  %s\n\n", version, fmtID(c.ID), c.Password)
 		}
 		return
 	}

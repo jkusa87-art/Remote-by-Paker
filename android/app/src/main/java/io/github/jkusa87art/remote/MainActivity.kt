@@ -42,7 +42,7 @@ import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import java.util.Locale
 
-/** Pomoc Zdalna by Paker — okno programu. Interfejs to wspólny kod z folderu shared/ (WebView). */
+/** Pomoc i Dostęp Zdalny by Paker — okno programu. Interfejs to wspólny kod z folderu shared/ (WebView). */
 class MainActivity : Activity() {
 
     private lateinit var web: WebView

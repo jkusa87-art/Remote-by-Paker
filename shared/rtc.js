@@ -1,4 +1,4 @@
-/* Pomoc Zdalna by Paker — rdzeń połączeń.
+/* Pomoc i Dostęp Zdalny by Paker — rdzeń połączeń.
    Sygnalizacja: serwer zgodny z PeerJS (domyślnie publiczny 0.peerjs.com), sam obraz i dane idą bezpośrednio
    między urządzeniami (WebRTC, szyfrowanie DTLS-SRTP). Hasło sprawdzane wyzwaniem HMAC-SHA256 powiązanym
    z odciskami certyfikatów DTLS obu stron, więc serwer pośredniczący nie może podszyć się pod żadną ze stron.

@@ -18,7 +18,7 @@ const Gd = require('../shared/guard.js');
 assert.ok(Gd.site('iPKO – PKO Bank Polski - Google Chrome'));
 assert.ok(Gd.site('Logowanie | mBank'));
 assert.strictEqual(Gd.site('Wiadomości – Onet'), '');
-assert.strictEqual(Gd.site('Pomoc Zdalna by Paker'), '');
+assert.strictEqual(Gd.site('Pomoc i Dostęp Zdalny by Paker'), '');
 assert.ok(Gd.words('podaj kod BLIK').length);
 assert.strictEqual(Gd.words('dzień dobry, kliknij start').length, 0);
 assert.strictEqual(Gd.app('pl.pkobp.iko'), 'pl.pkobp.iko');

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Удалённая помощь by Paker</string>
+    <string name="app_name">Удалённая помощь и доступ by Paker</string>
     <string name="no_camera">Нет разрешения на камеру – можно загрузить фото кода.</string>
     <string name="no_projection">Показ экрана не разрешён, поэтому подключение отклонено.</string>
     <string name="ch_host">Удалённая помощь</string>

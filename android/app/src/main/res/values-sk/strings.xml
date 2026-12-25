@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Vzdialená pomoc by Paker</string>
+    <string name="app_name">Vzdialená pomoc a prístup by Paker</string>
     <string name="no_camera">Bez povolenia kamery – môžete načítať fotku kódu.</string>
     <string name="no_projection">Zdieľanie obrazovky nebolo povolené, pripojenie bolo odmietnuté.</string>
     <string name="ch_host">Vzdialená pomoc</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Pomoc Zdalna by Paker</string>
+    <string name="app_name">Pomoc i Dostęp Zdalny by Paker</string>
     <string name="no_camera">Brak zgody na kamerę – możesz wczytać zdjęcie kodu.</string>
     <string name="no_projection">Nie zezwolono na udostępnienie ekranu, więc połączenie odrzucono.</string>
     <string name="ch_host">Pomoc zdalna</string>

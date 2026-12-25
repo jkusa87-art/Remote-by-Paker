@@ -1,4 +1,4 @@
-/* Pomoc Zdalna by Paker — ochrona przed oszustwami.
+/* Pomoc i Dostęp Zdalny by Paker — ochrona przed oszustwami.
    Gdy na udostępnianym urządzeniu na wierzchu jest strona lub aplikacja finansowa (bank, płatności, BLIK, kryptowaluty),
    osoba pomagająca traci obraz i sterowanie, a zasłonięcie ekranu jest wyłączane. Czat jest sprawdzany pod kątem
    typowych zwrotów oszustów (BLIK, przelew, kod, pieniądze…). Lista jest jedna dla komputera i Androida. */

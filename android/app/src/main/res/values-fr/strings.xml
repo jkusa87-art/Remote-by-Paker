@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Assistance à distance by Paker</string>
+    <string name="app_name">Assistance et accès à distance by Paker</string>
     <string name="no_camera">Pas d’accès à la caméra – vous pouvez charger une photo du code.</string>
     <string name="no_projection">Le partage d’écran n’a pas été autorisé : connexion refusée.</string>
     <string name="ch_host">Assistance à distance</string>

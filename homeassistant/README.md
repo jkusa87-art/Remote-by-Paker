@@ -1,4 +1,4 @@
-# Remote Help by Paker
+# Remote Help and Access by Paker
 
 Home Assistant on your Android phone, also away from home. No port forwarding and no account.
 

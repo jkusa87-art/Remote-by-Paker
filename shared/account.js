@@ -1,4 +1,4 @@
-/* Pomoc Zdalna by Paker — „Moje komputery”: stały dostęp do własnych urządzeń przez konto Google.
+/* Pomoc i Dostęp Zdalny by Paker — „Moje komputery”: stały dostęp do własnych urządzeń przez konto Google.
    Konto Google służy TYLKO jako skrzynka na zaszyfrowane pliki (ukryty folder programu na Dysku, zakres drive.appdata).
    O dostępie decyduje klucz sieci K (256 bitów), którego Google nie zna:
    – pierwsze urządzenie losuje K i dostaje kod awaryjny (jedyny sposób wejścia bez zaufanego urządzenia),

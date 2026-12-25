@@ -1,7 +1,7 @@
 {
   "name": "remote-by-paker",
   "version": "1.8.1",
-  "description": "Pomoc Zdalna by Paker — połącz się i pomóż na odległość",
+  "description": "Pomoc i Dostęp Zdalny by Paker — połącz się i pomóż na odległość",
   "main": "main.js",
   "author": "PakerSoft (https://pakersoft.com)",
   "license": "GPL-3.0",

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Pomoc Zdalna by Paker - ekran na telewizorze: ID, haslo, stan. Laczeniem zajmuje sie /usr/bin/paker-remote.
+# Pomoc i Dostęp Zdalny by Paker - ekran na telewizorze: ID, haslo, stan. Laczeniem zajmuje sie /usr/bin/paker-remote.
 from __future__ import absolute_import
 import json
 import os

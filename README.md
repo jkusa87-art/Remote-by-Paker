@@ -1,5 +1,5 @@
 <!-- PAKER:START -->
-<p align="center"><a href="https://pakersoft.com/?app=remote"><img src=".github/readme/baner-pl.png" width="100%" alt="Pomoc Zdalna by Paker – połącz się i pomóż – albo poproś o pomoc"></a></p>
+<p align="center"><a href="https://pakersoft.com/?app=remote"><img src=".github/readme/baner-pl.png" width="100%" alt="Pomoc i Dostęp Zdalny by Paker – połącz się i pomóż – albo poproś o pomoc"></a></p>
 
 <p align="center"><b>🇵🇱 Polski</b> &nbsp;|&nbsp; <a href="README.en.md">🇬🇧 English</a></p>
 
@@ -11,7 +11,7 @@
   <a href="https://pakersoft.com/?app=remote"><img src="https://img.shields.io/badge/strona-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
 </p>
 
-# Pomoc Zdalna by Paker
+# Pomoc i Dostęp Zdalny by Paker
 
 **Połącz się i pomóż – albo poproś o pomoc.**
 
@@ -93,7 +93,7 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 
 **Home Assistant (`homeassistant/`, od 1.8.0):** dodatek do Home Assistanta i okno w telefonie. Otwierasz swój dom z dowolnego miejsca bez przekierowania portów, abonamentu i konta.
 1. [Dodaj repozytorium do Home Assistanta](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjkusa87-art%2FRemote-by-Paker) albo wpisz ręcznie (Sklep z dodatkami › ⋮ › Repozytoria): `https://github.com/jkusa87-art/Remote-by-Paker`.
-2. Zainstaluj i uruchom „Remote Help by Paker”, potem otwórz jego stronę z kodem QR.
+2. Zainstaluj i uruchom „Remote Help and Access by Paker”, potem otwórz jego stronę z kodem QR.
 3. W programie na Androidzie naciśnij „Zeskanuj kod QR” i zaloguj się do Home Assistanta jak zwykle. Można dodać osobną ikonę na ekran telefonu.
 
 Z zewnątrz widać tylko Home Assistanta; inne urządzenia w domu włącza się osobno. Działa też z programu na komputer. Wymaga Home Assistanta z dodatkami (HA OS lub Supervised, amd64 albo aarch64).
@@ -119,7 +119,7 @@ Z zewnątrz widać tylko Home Assistanta; inne urządzenia w domu włącza się 
 
 ## Ograniczenia
 - Windows: nie da się sterować oknami uruchomionymi jako administrator ani oknem zgody UAC (tak działa zabezpieczenie Windows) — takie okno musi potwierdzić osoba przy komputerze. Ctrl+Alt+Del nie jest przesyłane.
-- Android: sterowanie wymaga włączenia usługi ułatwień dostępu „Pomoc Zdalna by Paker”. Android pyta o zgodę na nagrywanie ekranu przy każdym połączeniu (na Androidzie 14+ zawsze). Zasłonięcie ekranu i schowek nie są dostępne. Na telewizorze aplikacje sterowane wyłącznie pilotem mogą nie reagować na dotknięcia.
+- Android: sterowanie wymaga włączenia usługi ułatwień dostępu „Pomoc i Dostęp Zdalny by Paker”. Android pyta o zgodę na nagrywanie ekranu przy każdym połączeniu (na Androidzie 14+ zawsze). Zasłonięcie ekranu i schowek nie są dostępne. Na telewizorze aplikacje sterowane wyłącznie pilotem mogą nie reagować na dotknięcia.
 - Za bardzo restrykcyjnym NAT-em połączenie bezpośrednie może się nie udać — wtedy pomaga własny serwer TURN (Ustawienia › Zaawansowane).
 
 - Urządzenia w sieci: urządzenie pośredniczące musi być w Wi-Fi lub na kablu w tej samej sieci co dekoder. Na macOS i Linuksie adres FTP jest kopiowany do schowka zamiast otwierania programu.

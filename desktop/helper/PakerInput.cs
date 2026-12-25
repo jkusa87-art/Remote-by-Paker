@@ -1,4 +1,4 @@
-// Pomoc Zdalna by Paker – pomocnik wejścia dla Windows.
+// Pomoc i Dostęp Zdalny by Paker – pomocnik wejścia dla Windows.
 // Czyta polecenia ze standardowego wejścia (po jednym w linii) i wykonuje je przez SendInput:
 //   M x y         – kursor w punkt (piksele fizyczne ekranu wirtualnego)
 //   D l|r|m       – wciśnij przycisk myszy;  U l|r|m – puść

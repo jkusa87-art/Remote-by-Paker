@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">远程协助 by Paker</string>
+    <string name="app_name">远程协助与访问 by Paker</string>
     <string name="no_camera">没有相机权限,可以载入二维码图片。</string>
     <string name="no_projection">未允许共享屏幕,已拒绝连接。</string>
     <string name="ch_host">远程协助</string>

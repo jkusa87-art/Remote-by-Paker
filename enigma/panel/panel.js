@@ -1,4 +1,4 @@
-/* Pomoc Zdalna by Paker – strona dodatku w Home Assistancie */
+/* Pomoc i Dostęp Zdalny by Paker – strona dodatku w Home Assistancie */
 (function () {
   'use strict';
   const $ = (s) => document.querySelector(s), I = window.PakerI18n;
@@ -17,7 +17,7 @@
       <button id="eye"></button> <button id="fresh">${T('Nowe hasło')}</button><p class="err" id="err" hidden></p></section>
     <section class="card qr"><h2>${T('Kod QR do połączenia')}</h2><div id="qr"></div></section>
     <section class="card"><h2>${T('Jak połączyć telefon')}</h2><ol>
-      <li>${T('Zainstaluj na telefonie z Androidem program Pomoc Zdalna by Paker ze strony PakerSoft.com.')}</li>
+      <li>${T('Zainstaluj na telefonie z Androidem program Pomoc i Dostęp Zdalny by Paker ze strony PakerSoft.com.')}</li>
       <li>${T('Naciśnij w nim „Zeskanuj kod QR” i skieruj telefon na kod obok.')}</li>
       <li>${T('Zaloguj się do Home Assistanta jak zwykle. Następnym razem wystarczy jedno stuknięcie.')}</li></ol></section>
     <section class="card"><h2>${T('Ustawienia')}</h2>

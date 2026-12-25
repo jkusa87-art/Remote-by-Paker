@@ -5,7 +5,7 @@
   else root.PakerI18n = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   const NAMES = {"pl": "Polski", "en": "English", "de": "Deutsch", "fr": "Français", "es": "Español", "it": "Italiano", "pt": "Português", "nl": "Nederlands", "cs": "Čeština", "sk": "Slovenčina", "uk": "Українська", "ru": "Русский", "tr": "Türkçe", "zh": "中文"};
-  const APP_NAMES = {"pl": "Pomoc Zdalna by Paker", "en": "Remote Help by Paker", "de": "Fernhilfe by Paker", "fr": "Assistance à distance by Paker", "es": "Asistencia remota by Paker", "it": "Assistenza remota by Paker", "pt": "Ajuda remota by Paker", "nl": "Hulp op afstand by Paker", "cs": "Vzdálená pomoc by Paker", "sk": "Vzdialená pomoc by Paker", "uk": "Віддалена допомога by Paker", "ru": "Удалённая помощь by Paker", "tr": "Uzaktan Yardım by Paker", "zh": "远程协助 by Paker"};
+  const APP_NAMES = {"pl": "Pomoc i Dostęp Zdalny by Paker", "en": "Remote Help and Access by Paker", "de": "Fernhilfe und Fernzugriff by Paker", "fr": "Assistance et accès à distance by Paker", "es": "Asistencia y acceso remoto by Paker", "it": "Assistenza e accesso remoto by Paker", "pt": "Ajuda e acesso remoto by Paker", "nl": "Hulp en toegang op afstand by Paker", "cs": "Vzdálená pomoc a přístup by Paker", "sk": "Vzdialená pomoc a prístup by Paker", "uk": "Віддалена допомога і доступ by Paker", "ru": "Удалённая помощь и доступ by Paker", "tr": "Uzaktan Yardım ve Erişim by Paker", "zh": "远程协助与访问 by Paker"};
   const CODES = ["en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"];
   const D = {
 "Ustawienia": [
@@ -143,20 +143,20 @@
 "Telefon nasıl bağlanır",
 "如何连接手机"
 ],
-"Zainstaluj na telefonie z Androidem program Pomoc Zdalna by Paker ze strony PakerSoft.com.": [
-"Install Remote Help by Paker from PakerSoft.com on your Android phone.",
-"Installieren Sie Fernhilfe by Paker von PakerSoft.com auf Ihrem Android-Handy.",
-"Installez Assistance à distance by Paker depuis PakerSoft.com sur votre téléphone Android.",
-"Instala Asistencia remota by Paker desde PakerSoft.com en tu teléfono Android.",
-"Installa Assistenza remota by Paker da PakerSoft.com sul telefono Android.",
-"Instale Ajuda remota by Paker a partir de PakerSoft.com no telemóvel Android.",
-"Installeer Hulp op afstand by Paker van PakerSoft.com op uw Android-telefoon.",
-"Nainstalujte do telefonu s Androidem program Vzdálená pomoc by Paker z PakerSoft.com.",
-"Nainštalujte do telefónu s Androidom program Vzdialená pomoc by Paker z PakerSoft.com.",
-"Установіть на телефон з Android програму Віддалена допомога by Paker із PakerSoft.com.",
-"Установите на телефон с Android программу Удалённая помощь by Paker с PakerSoft.com.",
-"Android telefonunuza PakerSoft.com adresinden Uzaktan Yardım by Paker’ı yükleyin.",
-"在 Android 手机上从 PakerSoft.com 安装 远程协助 by Paker。"
+"Zainstaluj na telefonie z Androidem program Pomoc i Dostęp Zdalny by Paker ze strony PakerSoft.com.": [
+"Install Remote Help and Access by Paker from PakerSoft.com on your Android phone.",
+"Installieren Sie Fernhilfe und Fernzugriff by Paker von PakerSoft.com auf Ihrem Android-Handy.",
+"Installez Assistance et accès à distance by Paker depuis PakerSoft.com sur votre téléphone Android.",
+"Instala Asistencia y acceso remoto by Paker desde PakerSoft.com en tu teléfono Android.",
+"Installa Assistenza e accesso remoto by Paker da PakerSoft.com sul telefono Android.",
+"Instale Ajuda e acesso remoto by Paker a partir de PakerSoft.com no telemóvel Android.",
+"Installeer Hulp en toegang op afstand by Paker van PakerSoft.com op uw Android-telefoon.",
+"Nainstalujte do telefonu s Androidem program Vzdálená pomoc a přístup by Paker z PakerSoft.com.",
+"Nainštalujte do telefónu s Androidom program Vzdialená pomoc a prístup by Paker z PakerSoft.com.",
+"Установіть на телефон з Android програму Віддалена допомога і доступ by Paker із PakerSoft.com.",
+"Установите на телефон с Android программу Удалённая помощь и доступ by Paker с PakerSoft.com.",
+"Android telefonunuza PakerSoft.com adresinden Uzaktan Yardım ve Erişim by Paker’ı yükleyin.",
+"在 Android 手机上从 PakerSoft.com 安装 远程协助与访问 by Paker。"
 ],
 "Naciśnij w nim „Zeskanuj kod QR” i skieruj telefon na kod obok.": [
 "Tap “Scan QR code” there and point the phone at the code here.",

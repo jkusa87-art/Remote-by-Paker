@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Uzaktan Yardım by Paker</string>
+    <string name="app_name">Uzaktan Yardım ve Erişim by Paker</string>
     <string name="no_camera">Kamera izni yok – kodun fotoğrafını yükleyebilirsiniz.</string>
     <string name="no_projection">Ekran paylaşımına izin verilmedi, bağlantı reddedildi.</string>
     <string name="ch_host">Uzaktan yardım</string>

@@ -5,7 +5,7 @@
 # Required-Stop:     $network
 # Default-Start:     2 3 4 5
 # Default-Stop:      0 1 6
-# Short-Description: Pomoc Zdalna by Paker
+# Short-Description: Pomoc i Dostęp Zdalny by Paker
 ### END INIT INFO
 BIN=/usr/bin/paker-remote
 PID=/var/run/paker-remote.pid

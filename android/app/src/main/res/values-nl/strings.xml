@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Hulp op afstand by Paker</string>
+    <string name="app_name">Hulp en toegang op afstand by Paker</string>
     <string name="no_camera">Geen cameratoestemming – u kunt een foto van de code laden.</string>
     <string name="no_projection">Scherm delen werd niet toegestaan, dus de verbinding is geweigerd.</string>
     <string name="ch_host">Hulp op afstand</string>

@@ -5,7 +5,7 @@
   else root.PakerI18n = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   const NAMES = {"pl": "Polski", "en": "English", "de": "Deutsch", "fr": "Français", "es": "Español", "it": "Italiano", "pt": "Português", "nl": "Nederlands", "cs": "Čeština", "sk": "Slovenčina", "uk": "Українська", "ru": "Русский", "tr": "Türkçe", "zh": "中文"};
-  const APP_NAMES = {"pl": "Pomoc Zdalna by Paker", "en": "Remote Help by Paker", "de": "Fernhilfe by Paker", "fr": "Assistance à distance by Paker", "es": "Asistencia remota by Paker", "it": "Assistenza remota by Paker", "pt": "Ajuda remota by Paker", "nl": "Hulp op afstand by Paker", "cs": "Vzdálená pomoc by Paker", "sk": "Vzdialená pomoc by Paker", "uk": "Віддалена допомога by Paker", "ru": "Удалённая помощь by Paker", "tr": "Uzaktan Yardım by Paker", "zh": "远程协助 by Paker"};
+  const APP_NAMES = {"pl": "Pomoc i Dostęp Zdalny by Paker", "en": "Remote Help and Access by Paker", "de": "Fernhilfe und Fernzugriff by Paker", "fr": "Assistance et accès à distance by Paker", "es": "Asistencia y acceso remoto by Paker", "it": "Assistenza e accesso remoto by Paker", "pt": "Ajuda e acesso remoto by Paker", "nl": "Hulp en toegang op afstand by Paker", "cs": "Vzdálená pomoc a přístup by Paker", "sk": "Vzdialená pomoc a prístup by Paker", "uk": "Віддалена допомога і доступ by Paker", "ru": "Удалённая помощь и доступ by Paker", "tr": "Uzaktan Yardım ve Erişim by Paker", "zh": "远程协助与访问 by Paker"};
   const CODES = ["en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"];
   const D = {
 "przeglądarka": [
@@ -968,20 +968,20 @@
 "Bildirimler (arka planda çalışmak için gerekli)",
 "通知(后台运行所需)"
 ],
-"Bez tej usługi druga osoba będzie tylko widzieć ekran. Jeśli Android jej nie pokazuje: Ustawienia › Aplikacje › Pomoc Zdalna › ⋮ › Zezwól na ustawienia z ograniczeniami.": [
-"Without this service the other person can only see the screen. If Android hides it: Settings › Apps › Remote Help › ⋮ › Allow restricted settings.",
-"Ohne diesen Dienst kann die andere Person nur zusehen. Wenn Android ihn verbirgt: Einstellungen › Apps › Fernhilfe › ⋮ › Eingeschränkte Einstellungen zulassen.",
-"Sans ce service, l’autre personne ne fait que voir l’écran. Si Android le masque : Paramètres › Applis › Assistance à distance › ⋮ › Autoriser les paramètres restreints.",
-"Sin este servicio la otra persona solo verá la pantalla. Si Android lo oculta: Ajustes › Aplicaciones › Asistencia remota › ⋮ › Permitir ajustes restringidos.",
-"Senza questo servizio l’altra persona può solo guardare. Se Android lo nasconde: Impostazioni › App › Assistenza remota › ⋮ › Consenti impostazioni con restrizioni.",
-"Sem este serviço a outra pessoa só verá a tela. Se o Android o ocultar: Configurações › Apps › Ajuda remota › ⋮ › Permitir configurações restritas.",
-"Zonder deze service kan de ander alleen meekijken. Verbergt Android hem: Instellingen › Apps › Hulp op afstand › ⋮ › Beperkte instellingen toestaan.",
-"Bez této služby bude druhá osoba jen sledovat obrazovku. Pokud ji Android skrývá: Nastavení › Aplikace › Vzdálená pomoc › ⋮ › Povolit omezená nastavení.",
-"Bez tejto služby bude druhá osoba iba sledovať obrazovku. Ak ju Android skrýva: Nastavenia › Aplikácie › Vzdialená pomoc › ⋮ › Povoliť obmedzené nastavenia.",
-"Без цієї служби інша людина лише бачитиме екран. Якщо Android її приховує: Налаштування › Застосунки › Віддалена допомога › ⋮ › Дозволити обмежені налаштування.",
-"Без этой службы другой человек сможет только смотреть. Если Android её скрывает: Настройки › Приложения › Удалённая помощь › ⋮ › Разрешить ограниченные настройки.",
-"Bu hizmet olmadan diğer kişi yalnızca ekranı görür. Android gizliyorsa: Ayarlar › Uygulamalar › Uzaktan Yardım › ⋮ › Kısıtlanmış ayarlara izin ver.",
-"没有此服务,对方只能查看屏幕。若 Android 隐藏该选项:设置 › 应用 › 远程协助 › ⋮ › 允许受限设置。"
+"Bez tej usługi druga osoba będzie tylko widzieć ekran. Jeśli Android jej nie pokazuje: Ustawienia › Aplikacje › Pomoc i Dostęp Zdalny › ⋮ › Zezwól na ustawienia z ograniczeniami.": [
+"Without this service the other person can only see the screen. If Android hides it: Settings › Apps › Remote Help and Access › ⋮ › Allow restricted settings.",
+"Ohne diesen Dienst kann die andere Person nur zusehen. Wenn Android ihn verbirgt: Einstellungen › Apps › Fernhilfe und Fernzugriff › ⋮ › Eingeschränkte Einstellungen zulassen.",
+"Sans ce service, l’autre personne ne fait que voir l’écran. Si Android le masque : Paramètres › Applis › Assistance et accès à distance › ⋮ › Autoriser les paramètres restreints.",
+"Sin este servicio la otra persona solo verá la pantalla. Si Android lo oculta: Ajustes › Aplicaciones › Asistencia y acceso remoto › ⋮ › Permitir ajustes restringidos.",
+"Senza questo servizio l’altra persona può solo guardare. Se Android lo nasconde: Impostazioni › App › Assistenza e accesso remoto › ⋮ › Consenti impostazioni con restrizioni.",
+"Sem este serviço a outra pessoa só verá a tela. Se o Android o ocultar: Configurações › Apps › Ajuda e acesso remoto › ⋮ › Permitir configurações restritas.",
+"Zonder deze service kan de ander alleen meekijken. Verbergt Android hem: Instellingen › Apps › Hulp en toegang op afstand › ⋮ › Beperkte instellingen toestaan.",
+"Bez této služby bude druhá osoba jen sledovat obrazovku. Pokud ji Android skrývá: Nastavení › Aplikace › Vzdálená pomoc a přístup › ⋮ › Povolit omezená nastavení.",
+"Bez tejto služby bude druhá osoba iba sledovať obrazovku. Ak ju Android skrýva: Nastavenia › Aplikácie › Vzdialená pomoc a prístup › ⋮ › Povoliť obmedzené nastavenia.",
+"Без цієї служби інша людина лише бачитиме екран. Якщо Android її приховує: Налаштування › Застосунки › Віддалена допомога і доступ › ⋮ › Дозволити обмежені налаштування.",
+"Без этой службы другой человек сможет только смотреть. Если Android её скрывает: Настройки › Приложения › Удалённая помощь и доступ › ⋮ › Разрешить ограниченные настройки.",
+"Bu hizmet olmadan diğer kişi yalnızca ekranı görür. Android gizliyorsa: Ayarlar › Uygulamalar › Uzaktan Yardım ve Erişim › ⋮ › Kısıtlanmış ayarlara izin ver.",
+"没有此服务,对方只能查看屏幕。若 Android 隐藏该选项:设置 › 应用 › 远程协助与访问 › ⋮ › 允许受限设置。"
 ],
 "W przeglądarce można tylko pokazać ekran (bez sterowania). Pełna pomoc działa w programie na Windows i Androida.": [
 "In a browser you can only show your screen (no control). Full help works in the Windows and Android app.",
@@ -4373,20 +4373,20 @@
 "Bu bilgisayara son bağlantılar",
 "最近对此电脑的访问"
 ],
-"Otwórz Pomoc Zdalną na urządzeniu, które już należy do Twojej sieci, i wpisz tam ten kod:": [
-"Open Remote Help on a device that already belongs to your network and enter this code there:",
-"Öffnen Sie die Fernhilfe auf einem Gerät, das schon zu Ihrem Netz gehört, und geben Sie dort diesen Code ein:",
-"Ouvrez Assistance à distance sur un appareil déjà dans votre réseau et saisissez-y ce code :",
-"Abre Asistencia remota en un dispositivo que ya esté en tu red e introduce allí este código:",
-"Apri Assistenza remota su un dispositivo già nella tua rete e inserisci lì questo codice:",
-"Abra a Ajuda remota em um dispositivo que já está na sua rede e digite lá este código:",
-"Open Hulp op afstand op een apparaat dat al bij uw netwerk hoort en voer daar deze code in:",
-"Otevřete Vzdálenou pomoc na zařízení, které už do vaší sítě patří, a zadejte tam tento kód:",
-"Otvorte Vzdialenú pomoc na zariadení, ktoré už do vašej siete patrí, a zadajte tam tento kód:",
-"Відкрийте Віддалену допомогу на пристрої, який уже належить до вашої мережі, і введіть там цей код:",
-"Откройте Удалённую помощь на устройстве, которое уже входит в вашу сеть, и введите там этот код:",
-"Ağınıza zaten ait olan bir cihazda Uzaktan Yardım’ı açın ve bu kodu oraya girin:",
-"在已属于您网络的设备上打开远程协助，并在那里输入此代码："
+"Otwórz program Pomoc i Dostęp Zdalny na urządzeniu, które już należy do Twojej sieci, i wpisz tam ten kod:": [
+"Open Remote Help and Access on a device that already belongs to your network and enter this code there:",
+"Öffnen Sie die Fernhilfe und Fernzugriff auf einem Gerät, das schon zu Ihrem Netz gehört, und geben Sie dort diesen Code ein:",
+"Ouvrez Assistance et accès à distance sur un appareil déjà dans votre réseau et saisissez-y ce code :",
+"Abre Asistencia y acceso remoto en un dispositivo que ya esté en tu red e introduce allí este código:",
+"Apri Assistenza e accesso remoto su un dispositivo già nella tua rete e inserisci lì questo codice:",
+"Abra a Ajuda e acesso remoto em um dispositivo que já está na sua rede e digite lá este código:",
+"Open Hulp en toegang op afstand op een apparaat dat al bij uw netwerk hoort en voer daar deze code in:",
+"Otevřete program Vzdálená pomoc a přístup na zařízení, které už do vaší sítě patří, a zadejte tam tento kód:",
+"Otvorte program Vzdialená pomoc a prístup na zariadení, ktoré už do vašej siete patrí, a zadajte tam tento kód:",
+"Відкрийте програму Віддалена допомога і доступ на пристрої, який уже належить до вашої мережі, і введіть там цей код:",
+"Откройте программу Удалённая помощь и доступ на устройстве, которое уже входит в вашу сеть, и введите там этот код:",
+"Ağınıza zaten ait olan bir cihazda Uzaktan Yardım ve Erişim’ı açın ve bu kodu oraya girin:",
+"在已属于您网络的设备上打开远程协助与访问，并在那里输入此代码："
 ],
 "Otwórz program": [
 "Open the app",

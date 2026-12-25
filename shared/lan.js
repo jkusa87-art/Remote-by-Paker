@@ -1,4 +1,4 @@
-/* Pomoc Zdalna by Paker — dostęp do urządzeń w sieci drugiej osoby (dekoder, router, inny komputer).
+/* Pomoc i Dostęp Zdalny by Paker — dostęp do urządzeń w sieci drugiej osoby (dekoder, router, inny komputer).
    Połączenia TCP idą osobnym kanałem danych „lan” w tym samym szyfrowanym połączeniu WebRTC.
    Ramka: [typ 1 B][numer połączenia 4 B][treść]. Numery nadaje tylko strona pomagająca.
    Każde połączenie ma okno WINDOW bajtów: odbiorca potwierdza (ACK) dopiero to, co naprawdę zapisał. */

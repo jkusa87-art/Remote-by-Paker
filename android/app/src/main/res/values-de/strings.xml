@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fernhilfe by Paker</string>
+    <string name="app_name">Fernhilfe und Fernzugriff by Paker</string>
     <string name="no_camera">Keine Kameraberechtigung – Sie können ein Bild des Codes laden.</string>
     <string name="no_projection">Bildschirmfreigabe wurde nicht erlaubt, die Verbindung wurde abgelehnt.</string>
     <string name="ch_host">Fernhilfe</string>
