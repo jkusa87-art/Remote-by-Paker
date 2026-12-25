@@ -102,3 +102,6 @@ Windows: elevated windows and UAC prompts can't be controlled remotely; Ctrl+Alt
 `cd desktop && npm install && npm start` · `./sync.sh && cd android && gradle assembleDebug` · `node tests/test.js` · release: push tag `vX.Y.Z`.
 
 License: GNU GPL v3. Author: pakersoft.com.
+
+## Home Assistant (since 1.8.0)
+Open your home from anywhere, without port forwarding, a subscription or an account. [Add the repository to Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjkusa87-art%2FRemote-by-Paker), install “Remote Help by Paker”, open its page and scan the QR code with the Android program. Only Home Assistant is reachable unless you allow other devices at home. Requires Home Assistant with add-ons (HA OS or Supervised, amd64 or aarch64).

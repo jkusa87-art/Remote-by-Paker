@@ -73,6 +73,7 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 | macOS (Apple Silicon i Intel) | `desktop/` | łączy się z innymi; własny ekran pokazuje bez sterowania |
 | Android i Android TV | `android/` | udostępnia ekran (sterowanie dotykiem przez usługę ułatwień dostępu) i łączy się z innymi |
 | Dekodery Enigma2 (Zgemma i inne) | `enigma/` | udostępnia panel WWW, SSH, FTP i strumienie dekodera (bez obrazu ekranu) |
+| Home Assistant (dodatek) | `homeassistant/`, `enigma/` | udostępnia Home Assistanta telefonowi i komputerowi, także spoza domu |
 | Przeglądarka | `web/` | łączy się z innymi; własny ekran może tylko pokazać (bez sterowania) |
 
 ## Jak to działa
@@ -89,6 +90,13 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 **Urządzenia w sieci (dekoder, router, inny komputer):** telefon, telewizor z Androidem albo komputer drugiej osoby może być bramą do jej sieci domowej. Osoba pomagająca (w programie na komputer, przy pełnym dostępie) klika ikonę sieci na pasku, a druga osoba potwierdza to jednym przyciskiem **Zgadzam się** – niczego nie wpisuje. Program znajduje urządzenia (dekodery z Enigma2, np. Zgemma, rozpoznaje z nazwy) i otwiera ich panel WWW, SSH, FTP lub pulpit zdalny pod lokalnym adresem `127.77.x.y`. Na dekoderze nic się nie instaluje. Dostęp obejmuje tylko prywatne adresy z tej samej sieci, można go cofnąć w każdej chwili i znika po rozłączeniu. Dla własnych urządzeń można w ustawieniach włączyć dostęp bez pytania (stałe hasło).
 
 **Wtyczka na dekodery Enigma2 (`enigma/`):** działa na Zgemmie i innych dekoderach z Enigma2 (procesory ARM i MIPS). Dekoder ma stałe ID i hasło, sam startuje po włączeniu i łączy się bez telefonu, komputera i przekierowania portów. Instalacja: przycisk **Zainstaluj wtyczkę na dekoderze** w terminalu programu albo pakiet `Remote-Enigma2.ipk` z wydania. Na telewizorze (Menu › Wtyczki) widać ID, hasło i stan; pilotem można wyłączyć dostęp, zmienić hasło i dołączyć inne urządzenia z sieci (domyślnie dostępny jest tylko dekoder). Połączenie jest pokazywane na ekranie telewizora.
+
+**Home Assistant (`homeassistant/`, od 1.8.0):** dodatek do Home Assistanta i okno w telefonie. Otwierasz swój dom z dowolnego miejsca bez przekierowania portów, abonamentu i konta.
+1. [Dodaj repozytorium do Home Assistanta](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjkusa87-art%2FRemote-by-Paker) albo wpisz ręcznie (Sklep z dodatkami › ⋮ › Repozytoria): `https://github.com/jkusa87-art/Remote-by-Paker`.
+2. Zainstaluj i uruchom „Remote Help by Paker”, potem otwórz jego stronę z kodem QR.
+3. W programie na Androidzie naciśnij „Zeskanuj kod QR” i zaloguj się do Home Assistanta jak zwykle. Można dodać osobną ikonę na ekran telefonu.
+
+Z zewnątrz widać tylko Home Assistanta; inne urządzenia w domu włącza się osobno. Działa też z programu na komputer. Wymaga Home Assistanta z dodatkami (HA OS lub Supervised, amd64 albo aarch64).
 
 **Moje komputery (stały dostęp przez konto Google, opcjonalnie):** po zalogowaniu na to samo konto Google na swoich urządzeniach łączysz się z własnymi komputerami jednym kliknięciem, bez ID, hasła i potwierdzania. Stały dostęp włącza się osobno na każdym komputerze, na miejscu. Nowe urządzenie trzeba zatwierdzić kodem na już zaufanym (albo kodem awaryjnym), a dodatkowo można wymagać kodu z aplikacji uwierzytelniającej przy każdym połączeniu. Program działa wtedy obok zegara, uruchamia się z Windows i nie pozwala komputerowi zasnąć. Po restarcie komputer jest osiągalny dopiero po zalogowaniu do Windows. Telefony i telewizory łączą się z komputerami, ale same nadal pytają o zgodę. Wersja w przeglądarce nie ma tej funkcji.
 
