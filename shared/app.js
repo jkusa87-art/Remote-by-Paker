@@ -331,8 +331,9 @@
     }).then((v) => { guardOpen = false; if (v === 'end') end(); else if (v === 'allow') allow(); });
   }
   function riskCheck(sid, text) {
+    const msgs = chats[sid] = chats[sid] || [], k = window.PakerScam && PakerScam.check(text);
+    if (k) { msgs.push({ warn: true, s: PakerScam.say(LANG, k.kind) }); return; } // wspólny filtr oszustw
     const w = G.words(text); if (!w.length) return;
-    const msgs = chats[sid] = chats[sid] || [];
     msgs.push({ warn: true, s: T('Uwaga: w wiadomości są słowa „{w}”. Nie podawaj nikomu kodów BLIK, haseł ani kodów z SMS i nie rób przelewów na czyjąś prośbę.', { w: w.slice(0, 4).join(', ') }) });
   }
 
