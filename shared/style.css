@@ -239,3 +239,4 @@ body.inview #app>header,body.interm #app>header{display:none!important}
 .frow{display:flex;align-items:center;gap:8px;padding:5px 0}.fname{flex:1;min-width:0}
 .fname b,.fname small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fbar{height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}.fbar i{display:block;height:100%;background:var(--acc);transition:width .15s}
+#jnIn{text-transform:none;margin-top:10px}

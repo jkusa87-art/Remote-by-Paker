@@ -419,7 +419,7 @@
       h.on('offline', () => this.emit('net', cfg.allow || !desktop ? 'off' : 'stop'));
       h.on('files', (s, hit) => { const id = hit.files === 'own' ? s.peerId : hit.files; if (!FM || (hit.files === 'own' && !A.devices.some((d) => d.id === id))) { s.close('local'); return; } FM.attach(id, s); });
       h.on('pair', (s) => pairAccept(s));
-      h.on('badfiles', () => { if (pairing && ++pairing.bad > 4) { const f = pairing.close; pairing = null; if (f) f(null); } });
+      h.on('badfiles', () => { if (pairing && ++pairing.bad > 4) { const f = pairing.close; pairing = null; if (f) f('x'); } });
       h.on('taken', () => { cfg.id = R.newId(); cfg.token = R.hex(crypto.getRandomValues(new Uint8Array(8))); saveCfg(); location.reload(); });
       h.on('badpw', () => { otp = R.newPassword(); showPw(); });
       h.on('change', () => {
@@ -1007,7 +1007,7 @@
       (q.state === 'err' ? `<button class="btn sm" type="button" data-qr="${q.k}">${T('Ponów')}</button>` : '') + (q.state === 'ok' ? '' : x(q.k)))).join('')
       + filesDone.map((f, i) => bar(f.name, '← ' + f.from, 0, 0, { text: '✔ ' + T('odebrano') + ' · ' + fmtSize(f.size) }, PF ? `<button class="btn sm" type="button" data-fs="${i}">${T('Pokaż')}</button>` : '')).join('');
     $$('[data-p]', d).forEach((b) => { b.onclick = async () => { const p = peers[Number(b.dataset.p)]; if (!picked.length) picked = await pickFiles(); if (!picked.length) return; const l = picked; picked = []; FM.clearDone(); FM.add(p.id, l); filesDraw(); }; });
-    $$('[data-pd]', d).forEach((b) => { b.onclick = async () => { const p = peers[Number(b.dataset.pd)]; const y = await modal(`<h3>${T('Usunąć urządzenie {n}?', { n: esc(p.name) })}</h3><p>${T('Nie będzie można już wysyłać plików między tymi urządzeniami.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn danger" data-close="y">${T('Usuń')}</button></div>`); if (y === 'y') { pairs = pairs.filter((q) => q.id !== p.id); FM.forget(p.id, true); await savePairs(); } filesWindow(); }; });
+    $$('[data-pd]', d).forEach((b) => { b.onclick = async () => { const p = peers[Number(b.dataset.pd)]; const y = await modal(`<h3>${T('Usunąć urządzenie {n}?', { n: esc(p.name) })}</h3><p>${T('Nie będzie można już wysyłać plików między tymi urządzeniami.')}</p><div class="row end"><button class="btn" data-close="x">${T('Anuluj')}</button><button class="btn danger" data-close="y">${T('Usuń')}</button></div>`); if (y === 'y') { pairs = pairs.filter((q) => q.id !== p.id); FM.forget(p.id, true); await savePairs(); } if (y) filesWindow(); }; });
     $$('[data-qx]', d).forEach((b) => { b.onclick = () => FM.remove(Number(b.dataset.qx)); });
     $$('[data-qr]', d).forEach((b) => { b.onclick = () => FM.retry(Number(b.dataset.qr)); });
     $$('[data-fs]', d).forEach((b) => { b.onclick = () => PF.show(filesDone[Number(b.dataset.fs)].path); });
@@ -1035,12 +1035,12 @@
     const v = await modal(`<h3>${T('Dodaj urządzenie')}</h3><p>${T('Na telefonie otwórz program Pomoc i Dostęp Zdalny i naciśnij „Zeskanuj kod QR”. Na drugim komputerze wybierz „Wyślij pliki”, „Dodaj urządzenie” i „Mam kod z innego komputera”.')}</p>
       <div class="qrbox" id="pQr"></div><p class="center big mono" id="pCode">${esc(cfg.id + '-' + pairing.token)}</p><p class="muted center" id="pWait">${T('Czekam na drugie urządzenie…')}</p>
       <p class="muted">${T('Kod działa 5 minut i pozwala tylko na przesyłanie plików. Pokazuj go wyłącznie własnym urządzeniom.')}</p>
-      <div class="row"><button class="btn" id="pHave" type="button">${T('Mam kod z innego komputera')}</button><span class="sp"></span><button class="btn" data-close="">${T('Zamknij')}</button></div>`, (d, close) => {
+      <div class="row"><button class="btn" id="pHave" type="button">${T('Mam kod z innego komputera')}</button><span class="sp"></span><button class="btn" data-close="x">${T('Zamknij')}</button></div>`, (d, close) => {
       $('#pQr', d).appendChild(qrCanvas(pairLink(), 260)); $('#pHave', d).onclick = () => close('have'); pairing.close = close;
-      const t = setInterval(() => { if (!$('#pQr') || !pairing) return clearInterval(t); if (Date.now() > pairing.until) { clearInterval(t); close(null); } }, 1000);
+      const t = setInterval(() => { if (!$('#pQr') || !pairing) return clearInterval(t); if (Date.now() > pairing.until) { clearInterval(t); close('x'); } }, 1000);
     });
     pairing = null; hostApply();
-    if (v === 'have') await pairJoinWindow(); else filesWindow();
+    if (v === 'have') await pairJoinWindow(); else if (v) filesWindow(); /* null = na wierzch weszło inne okno, np. prośba o połączenie */
   }
   /* strona pokazująca kod: nadaje klucz na stałe */
   function pairAccept(s) {
@@ -1061,12 +1061,12 @@
     let code = '';
     const v = await modal(`<h3>${T('Dodaj urządzenie')}</h3><p>${android ? T('Na komputerze otwórz program i wybierz „Wyślij pliki”, a potem „Dodaj urządzenie”. Zeskanuj kod, który się pojawi.') : T('Wpisz kod widoczny na drugim komputerze (Wyślij pliki › Dodaj urządzenie).')}</p>
       ${android && !isTv ? `<button class="btn wide pri" data-close="scan" type="button">${IC.scan} ${T('Zeskanuj kod QR')}</button>` : ''}<input id="jnIn" class="codein" maxlength="120" placeholder="123456789-abcdefgh23" autocomplete="off" autocapitalize="none" spellcheck="false"${android ? '' : ' autofocus'}><p class="bad" id="jnBad" hidden>${T('Nieprawidłowy kod.')}</p>
-      <div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" id="jnOk" type="button">OK</button></div>`, (d, close) => {
+      <div class="row end"><button class="btn" data-close="x">${T('Anuluj')}</button><button class="btn pri" id="jnOk" type="button">OK</button></div>`, (d, close) => {
       const go = () => { const l = parseLink($('#jnIn', d).value); if (l && l.f && l.id !== cfg.id) { code = l; close('ok'); } else $('#jnBad', d).hidden = false; };
       $('#jnOk', d).onclick = go; $('#jnIn', d).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
     });
     if (v === 'scan') { scanQr(); return; }
-    if (v === 'ok') await pairJoin(code); else filesWindow();
+    if (v === 'ok') await pairJoin(code); else if (v) filesWindow();
   }
   async function pairJoin(l) {
     if (!filesCan) { info(T('Wyślij pliki'), T('Wysyłanie plików działa w programie na Windows, macOS, Linuksa i Androida.')); return; }
