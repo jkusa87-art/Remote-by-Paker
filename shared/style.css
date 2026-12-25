@@ -230,3 +230,12 @@ body.inview #app>header,body.interm #app>header{display:none!important}
 .ghead{display:flex;align-items:center;justify-content:space-between}.ghead h3{margin:0}
 .guide{flex:1;min-height:0;width:100%;border:0;border-radius:10px;margin-top:6px}
 #howTo{flex:none}
+
+/* wysyłanie plików */
+.fpick{display:flex;align-items:center;gap:8px;border:1px dashed var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}
+#fPicked{min-width:0;overflow:hidden;text-overflow:ellipsis}#fPicked b{word-break:break-word}
+.fpick .btn{white-space:nowrap}#fAdd{margin-top:8px}
+#fQueue{max-height:34vh;overflow:auto;margin-top:8px}
+.frow{display:flex;align-items:center;gap:8px;padding:5px 0}.fname{flex:1;min-width:0}
+.fname b,.fname small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbar{height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}.fbar i{display:block;height:100%;background:var(--acc);transition:width .15s}

@@ -198,9 +198,12 @@
       this.dc = dc;
       dc.onopen = () => this.emit('dcopen');
       dc.onclose = () => this.close('closed');
-      dc.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } this._onMsg(m); };
+      dc.binaryType = 'arraybuffer';
+      dc.onmessage = (ev) => { if (typeof ev.data !== 'string') { if (this.fileMode && ev.data instanceof ArrayBuffer) this.emit('fbin', new Uint8Array(ev.data)); return; } let m; try { m = JSON.parse(ev.data); } catch (e) { return; } this._onMsg(m); };
     }
     send(m) { if (this.dc && this.dc.readyState === 'open') { try { this.dc.send(JSON.stringify(m)); return true; } catch (e) { return false; } } return false; }
+    sendBin(u8) { if (this.dc && this.dc.readyState === 'open') { try { this.dc.send(u8); return true; } catch (e) { return false; } } return false; }
+    buffered() { return this.dc ? this.dc.bufferedAmount : 0; }
     async _drain() { const dc = this.dc; while (dc && dc.readyState === 'open' && dc.bufferedAmount > 1 << 20) await new Promise((r) => setTimeout(r, 30)); }
     async sendFile(name, bytes, onProgress) {
       const id = hex(rnd(6)); const size = bytes.length;
@@ -298,7 +301,8 @@
       let s = this.sessions.get(src);
       if (type === 'OFFER' && p.sdp) {
         if (s) s.close('replaced');
-        if (this.sessions.size >= 3) { this.sig.send(src, 'LEAVE', { reason: 'busy' }); return; }
+        const all = Array.from(this.sessions.values());
+        if (all.length >= 14 || all.filter((x) => !x.fileMode).length >= 3) { this.sig.send(src, 'LEAVE', { reason: 'busy' }); return; }
         s = new HostSession(this, src); this.sessions.set(src, s);
         s.on('closed', () => { if (this.sessions.get(src) === s) this.sessions.delete(src); this.emit('change'); });
         try { await s.answer(p.sdp); } catch (e) { s.close('error'); }
@@ -323,26 +327,30 @@
       this.screenTx = pc.getTransceivers()[0];
       const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
       this.host.sig.send(this.src, 'ANSWER', { sdp: pc.localDescription.sdp });
-      this._authTimer = setTimeout(() => { if (!this.level) this.close('timeout'); }, 120000);
+      this._authTimer = setTimeout(() => { if (!this.level && !this.fileMode) this.close('timeout'); }, 120000);
     }
     async _onMsg(m) {
       const H = this.host, o = H.o;
       if (m.t === 'bye') { this.close('remote'); return; }
       if (m.t === 'hello') {
-        this.peerName = String(m.name || '').slice(0, 60); this.want = [1, 2, 3].includes(m.want) ? m.want : 1; this.peerOs = String(m.os || '').slice(0, 30);
+        this.peerName = String(m.name || '').slice(0, 60); this.want = [1, 2, 3].includes(m.want) ? m.want : 1; this.peerOs = String(m.os || '').slice(0, 30); this.peerId = /^[1-9]\d{8}$/.test(m.pid) ? String(m.pid) : ''; this.wantFiles = m.files === true;
         this.send({ t: 'challenge', nonce: this.nonce, name: o.name, os: o.os, v: 1 });
         return;
       }
       if (m.t === 'auth') {
-        if (this.level || this._deciding) return;
-        if (H.locked()) { this.send({ t: 'auth-fail', locked: true }); this.close('locked'); return; }
+        if (this.level || this._deciding || this.fileMode) return;
+        if (!this.wantFiles && H.locked()) { this.send({ t: 'auth-fail', locked: true }); this.close('locked'); return; }
         const fpH = fingerprint(this.pc.localDescription.sdp), fpC = fingerprint(this.pc.remoteDescription.sdp);
         const pws = (o.getPasswords() || []).filter(Boolean);
-        const hit = pws.find((p) => eq(proof(p.pw, this.nonce, fpH, fpC), m.mac || ''));
+        /* klucz do plików działa tylko dla plików, a hasło do ekranu tylko dla ekranu */
+        const hit = pws.find((p) => !!(p.files || p.pair) === !!this.wantFiles && eq(proof(p.pw, this.nonce, fpH, fpC), m.mac || ''));
+        /* odłączony telefon próbujący wysłać plik nie może zablokować pomocy ani zmieniać hasła */
+        if (!hit && this.wantFiles) { H.emit('badfiles'); this.send({ t: 'auth-fail' }); this.close('badpw'); return; }
         if (!hit) {
           H.fails.push(Date.now()); H.emit('badpw');
           this.send({ t: 'auth-fail', locked: H.locked() }); this.close('badpw'); return;
         }
+        if (hit.files || hit.pair) { this.fileMode = true; clearTimeout(this._authTimer); this.send({ t: 'files-ok' }); H.emit(hit.pair ? 'pair' : 'files', this, hit); return; }
         this.permanent = !!hit.permanent; this.acct = !!hit.acct;
         this._deciding = true; this.send({ t: 'wait' });
         let level = 0;
@@ -358,6 +366,7 @@
         return;
       }
       if (m.t === 'code' && this._codeCb) { const f = this._codeCb; this._codeCb = null; f(String(m.v || '').slice(0, 12)); return; }
+      if (this.fileMode) { if (m.t === 'f') this.emit('fmsg', m); return; }
       if (!this.level) return;
       if (m.t === 'sdp' && m.answer) { try { await this.pc.setRemoteDescription({ type: 'answer', sdp: m.answer }); } catch (e) { console.error(e); } return; }
       if (m.t === 'ice' && m.c) { try { await this.pc.addIceCandidate(m.c); } catch (e) { /* nic */ } return; }
@@ -448,7 +457,7 @@
         if (this.pc) return;
         this.emit('phase', 'peer');
         const pc = this._pc();
-        this.screenTx = pc.addTransceiver('video', { direction: 'recvonly' });
+        if (!o.files) this.screenTx = pc.addTransceiver('video', { direction: 'recvonly' });
         this._bindDc(pc.createDataChannel('ctl', { ordered: true }));
         pc.onicecandidate = (e) => { if (e.candidate) sig.send(dst, 'CANDIDATE', { c: e.candidate.toJSON() }); };
         pc.ontrack = (e) => { if (this._callTrack(e)) return; this.stream = new MediaStream([e.track]); this.emit('stream', this.stream); };
@@ -469,7 +478,7 @@
       });
       sig.on('expire', (src) => { if (src === dst) this.close('nopeer'); });
       sig.on('error', () => {});
-      this.on('dcopen', () => { clearTimeout(giveUp); this.emit('phase', 'auth'); this.send({ t: 'hello', v: 1, name: o.name, want: o.want, os: o.os }); });
+      this.on('dcopen', () => { clearTimeout(giveUp); this.emit('phase', 'auth'); this.send({ t: 'hello', v: 1, name: o.name, want: o.want, os: o.os, files: o.files ? true : undefined, pid: o.pid }); });
       this.on('closed', () => { clearTimeout(giveUp); sig.close(); });
       sig.connect();
     }
@@ -482,6 +491,10 @@
         return;
       }
       if (m.t === 'auth-fail') { this.close(m.locked ? 'locked' : 'badpw'); return; }
+      if (this.o.files) { /* połączenie tylko do plików */
+        if (m.t === 'files-ok') { this.fileMode = true; this.emit('files'); } else if (this.fileMode && m.t === 'f') this.emit('fmsg', m); else if (m.t === 'wait') this.close('badpw');
+        return;
+      }
       if (m.t === 'wait') { this.emit('phase', 'wait'); return; }
       if (m.t === 'need-code') { this.emit('need-code', !!m.again); return; }
       if (m.t === 'denied') { this.close('denied'); return; }

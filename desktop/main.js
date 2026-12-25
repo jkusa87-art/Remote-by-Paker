@@ -2,7 +2,7 @@
    Okno główne pokazuje wspólny interfejs (app/). Proces główny daje mu: listę ekranów do przechwycenia,
    wstrzykiwanie myszy i klawiatury (Windows: PakerInput.exe, Linux: xdotool), zasłonięcie ekranu,
    pasek sesji, listę programów, akcje systemowe i zapis plików. */
-const { app, nativeTheme, nativeImage, BrowserWindow, ipcMain, Menu, shell, desktopCapturer, screen, clipboard, session, globalShortcut, safeStorage, Tray, powerSaveBlocker, net } = require('electron');
+const { Notification, dialog, app, nativeTheme, nativeImage, BrowserWindow, ipcMain, Menu, shell, desktopCapturer, screen, clipboard, session, globalShortcut, safeStorage, Tray, powerSaveBlocker, net } = require('electron');
 const path = require('path');
 const saveDir = require('./paker-folder')('Pomoc Zdalna', 'Remote Help'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
 const fs = require('fs');
@@ -253,6 +253,52 @@ function saveFile(name, bytes) {
   return p;
 }
 
+/* ---------------- wysyłanie i odbieranie plików między sparowanymi urządzeniami ----------------
+   Okno dostaje tylko znaczniki plików, które użytkownik sam wskazał (przeciągnięcie albo okno wyboru), nigdy dowolną ścieżkę. */
+const outFile = () => path.join(app.getPath('userData'), 'files-out.json');
+let outMap = null;
+const outs = () => { if (!outMap) { try { outMap = new Map(Object.entries(JSON.parse(fs.readFileSync(outFile(), 'utf8')))); } catch { outMap = new Map(); } } return outMap; };
+const outSave = () => { try { fs.writeFileSync(outFile(), JSON.stringify(Object.fromEntries(outs()))); } catch { /* kolejka zniknie po zamknięciu */ } };
+async function outAdd(paths) {
+  const r = [];
+  for (const p of (Array.isArray(paths) ? paths : []).slice(0, 500)) {
+    try { const st = await fs.promises.stat(String(p)); if (!st.isFile()) { r.push({ dir: true, name: path.basename(String(p)) }); continue; }
+      const k = require('crypto').randomBytes(12).toString('hex'); outs().set(k, String(p)); r.push({ token: k, name: path.basename(String(p)), size: st.size }); } catch { /* brak dostępu */ }
+  }
+  outSave(); return r;
+}
+const inn = new Map(), received = new Set(); let innSeq = 0;
+const freeName = (dir, name) => {
+  const safe = String(name).replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').replace(/^\.+/, '_').replace(/[. ]+$/, '').slice(0, 180) || 'plik';
+  const base0 = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(safe) ? '_' + safe : safe, ext = path.extname(base0), base = base0.slice(0, base0.length - ext.length);
+  let p = path.join(dir, base0), i = 1; while (fs.existsSync(p)) p = path.join(dir, `${base} (${i++})${ext}`); return p;
+};
+const FILES = {
+  add: outAdd,
+  pick: async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'] }); return r.canceled ? [] : outAdd(r.filePaths); },
+  size: async (k) => { const p = outs().get(String(k)); try { return p ? (await fs.promises.stat(p)).size : -1; } catch { return -1; } },
+  read: async (k, off, len) => {
+    const p = outs().get(String(k)); if (!p) throw new Error('changed');
+    const f = await fs.promises.open(p, 'r'); try { const b = Buffer.alloc(Math.min(4 << 20, Number(len))); const { bytesRead } = await f.read(b, 0, b.length, Number(off)); return b.subarray(0, bytesRead); } finally { await f.close(); }
+  },
+  drop: (k) => { outs().delete(String(k)); outSave(); },
+  inOpen: async (name, size) => {
+    const dir = saveDir();
+    if (size > 0 && fs.promises.statfs) { const s = await fs.promises.statfs(dir).catch(() => null); if (s && s.bavail * s.bsize < size + (64 << 20)) throw new Error('disk'); }
+    const id = ++innSeq, tmp = path.join(dir, `.paker-${process.pid}-${id}.part`); inn.set(id, { name, dir, tmp, f: await fs.promises.open(tmp, 'wx') }); return id;
+  },
+  inWrite: async (id, u8) => { const x = inn.get(id); if (!x) throw new Error('disk'); const b = Buffer.from(u8.buffer, u8.byteOffset, u8.byteLength); let o = 0; while (o < b.length) o += (await x.f.write(b, o)).bytesWritten; },
+  inEnd: async (id, ok) => {
+    const x = inn.get(id); if (!x) return ''; inn.delete(id); await x.f.close().catch(() => {});
+    if (!ok) { await fs.promises.unlink(x.tmp).catch(() => {}); return ''; }
+    try { const p = freeName(x.dir, x.name); await fs.promises.rename(x.tmp, p); received.add(p); return p; } catch { await fs.promises.unlink(x.tmp).catch(() => {}); return ''; }
+  },
+  show: (p) => { if (received.has(String(p))) shell.showItemInFolder(String(p)); },
+  dir: () => shell.openPath(saveDir()),
+  note: (title, body, p) => { try { const n = new Notification({ title: String(title), body: String(body), icon: path.join(__dirname, 'icon.png') }); n.on('click', () => FILES.show(p)); n.show(); } catch { /* system bez powiadomień */ } },
+};
+ipcMain.handle('files', (e, op, ...a) => (Object.prototype.hasOwnProperty.call(FILES, op) ? FILES[op](...a) : null));
+
 /* ---------------- urządzenia w sieci ---------------- */
 const lan = new Lan((type, key, v) => { if (win && !win.isDestroyed()) win.webContents.send('lan', type, key, v); });
 const LAN_OPS = ['connect', 'write', 'deliver', 'ack', 'close', 'finish', 'stopLocal'];
@@ -341,6 +387,6 @@ else {
     session.defaultSession.setPermissionCheckHandler((wc, permission) => ['media', 'display-capture', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen'].includes(permission));
     createWindow();
   });
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); guardWatch(false); try { helper && helper.kill(); } catch { /* nic */ } });
+  app.on('will-quit', () => { for (const x of inn.values()) { try { fs.unlinkSync(x.tmp); } catch { /* nic */ } } globalShortcut.unregisterAll(); guardWatch(false); try { helper && helper.kill(); } catch { /* nic */ } });
   app.on('window-all-closed', () => app.quit());
 }

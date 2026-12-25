@@ -54,6 +54,7 @@ class MainActivity : Activity() {
         val s = when (v) { is ByteArray -> Base64.encodeToString(v, Base64.NO_WRAP); null -> ""; else -> v.toString() }
         runOnUiThread { if (!isDestroyed) web.evaluateJavascript("window.onPakerLan&&onPakerLan('$type','$key','$s')", null) }
     }
+    private val files = FilesBridge(this)
     private var texts: Context? = null
     private var pendingPerm: PermissionRequest? = null
     private var fileCb: ValueCallback<Array<Uri>>? = null
@@ -124,7 +125,7 @@ class MainActivity : Activity() {
             }
             override fun onShowFileChooser(webView: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 fileCb?.onReceiveValue(null); fileCb = callback
-                return try { startActivityForResult(params.createIntent(), REQ_FILE); true } catch (e: Exception) { fileCb = null; false }
+                return try { startActivityForResult(params.createIntent().also { if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) it.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true) }, REQ_FILE); true } catch (e: Exception) { fileCb = null; false }
             }
         }
         web.webChromeClient = chrome
@@ -133,6 +134,7 @@ class MainActivity : Activity() {
         setContentView(PakerEdge.wrap(this, root))
         web.addJavascriptInterface(Bridge(), "PakerAndroid")
         web.addJavascriptInterface(PakerFolder.Js(this), "PakerFolderAndroid")
+        web.addJavascriptInterface(files, "PakerFilesAndroid")
         Hub.listener = { ev -> runOnUiThread { if (ready) web.evaluateJavascript("window.PakerHostEvent&&PakerHostEvent(" + JSONObject.quote(ev.toString()) + ")", null) } }
         web.loadUrl("https://$HOST/assets/index.html")
         handleIntent(intent)
@@ -155,6 +157,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleIntent(intent) }
     private fun handleIntent(i: Intent?) {
+        if (i != null && files.take(i)) { if (ready) web.evaluateJavascript("window.PakerShared&&PakerShared()", null); return }
         if (i?.action == HOME) i.getStringExtra("id")?.let { if (Regex("[1-9][0-9]{8}").matches(it)) { if (ready) openHome(it) else pendingHome = it } }
         val u = i?.data?.toString() ?: return
         if (ready) deliverLink(u) else pendingLink = u
@@ -191,7 +194,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQ_FILE) { fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data)); fileCb = null }
+        if (requestCode == REQ_FILE) { val c = data?.clipData; fileCb?.onReceiveValue(if (resultCode == RESULT_OK && c != null && c.itemCount > 0) Array(c.itemCount) { c.getItemAt(it).uri } else WebChromeClient.FileChooserParams.parseResult(resultCode, data)); fileCb = null }
         if (requestCode == REQ_PROJ) {
             val p = pendingDecide; pendingDecide = null
             if (p == null) return
@@ -203,7 +206,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         Hub.listener = null
         netWatch?.let { try { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } catch (_: Exception) {} }
-        local.stop(); home.hide()
+        local.stop(); home.hide(); files.stop()
         web.removeJavascriptInterface("PakerAndroid")
         web.destroy()
         super.onDestroy()

@@ -125,6 +125,7 @@
           <div class="cbtns"><button class="btn pri wide" id="conBtn" type="submit">${IC.plug} ${T('Połącz')}</button>
           <button class="btn wide" id="scanQr" type="button">${IC.scan} ${T('Zeskanuj kod QR')}</button></div>
         </form>
+        <button class="btn wide" id="filesBtn" type="button" hidden></button>
         <button class="btn wide" id="termBtn" type="button" hidden>${IC.term} ${T('Terminal SSH i Telnet')}</button>
         <h3>${T('Ostatnie połączenia')}</h3>
         <ul class="list" id="recent"></ul>
@@ -396,7 +397,7 @@
       const P = window.paker;
       const h = this.h = new R.Host({
         signal: signalUrl(), ice: iceServers(), id: cfg.id, token: cfg.token, name: cfg.name, os: myOs,
-        getPasswords: passwords, decide,
+        getPasswords: () => (cfg.allow || !desktop ? passwords() : []).concat(desktop ? filePws() : []), decide,
         caps: (l) => ({
           control: l >= 2 && maxLevel >= 2, clipboard: l >= 2 && !!desktop, files: l >= 3, privacy: l >= 3 && !!(desktop && P.privacy && P.platform() === 'win32'),
           programs: l >= 3 && !!(desktop && P.platform() === 'win32'), lan: l >= 3 && !!(desktop && P.lan), call: { video: true }, guard: !!desktop, actions: l >= 3 && desktop ? (P.platform() === 'win32' ? ['settings', 'control', 'taskmgr', 'lock', 'restart'] : ['lock']) : [], kind: desktop ? 'desktop' : 'web',
@@ -414,8 +415,11 @@
         },
         handle: (m, s) => this.handle(m, s),
       });
-      h.on('online', () => this.emit('net', 'on'));
-      h.on('offline', () => this.emit('net', 'off'));
+      h.on('online', () => this.emit('net', cfg.allow || !desktop ? 'on' : 'stop'));
+      h.on('offline', () => this.emit('net', cfg.allow || !desktop ? 'off' : 'stop'));
+      h.on('files', (s, hit) => { const id = hit.files === 'own' ? s.peerId : hit.files; if (!FM || (hit.files === 'own' && !A.devices.some((d) => d.id === id))) { s.close('local'); return; } FM.attach(id, s); });
+      h.on('pair', (s) => pairAccept(s));
+      h.on('badfiles', () => { if (pairing && ++pairing.bad > 4) { const f = pairing.close; pairing = null; if (f) f(null); } });
       h.on('taken', () => { cfg.id = R.newId(); cfg.token = R.hex(crypto.getRandomValues(new Uint8Array(8))); saveCfg(); location.reload(); });
       h.on('badpw', () => { otp = R.newPassword(); showPw(); });
       h.on('change', () => {
@@ -647,7 +651,7 @@
   }
   $('#allow').addEventListener('change', (e) => {
     cfg.allow = e.target.checked; saveCfg();
-    if (cfg.allow) startHost(); else if (backend) backend.stop();
+    if (cfg.allow) { if (backend && backend.h) setNet('on'); else startHost(); } else if (backend) { if (desktop && filesWanted()) { backend.disconnectAll(); setNet('stop'); } else backend.stop(); }
   });
   hostNote();
   if (android) { renderAndPerm(); document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAndPerm(); }); }
@@ -660,6 +664,7 @@
   const WEB_URL = 'https://jkusa87-art.github.io/Remote-by-Paker/';
   const linkFor = () => WEB_URL + '#id=' + cfg.id + '&pw=' + encodeURIComponent(otp);
   function parseLink(text) {
+    const f = /(?:[#?&]id=|^\s*)(\d{3} ?\d{3} ?\d{3})(?:&f=|\s*-\s*)([a-z2-9]{10})\b/i.exec(String(text || '')); if (f) return { id: f[1].replace(/ /g, ''), f: f[2].toLowerCase(), pw: '' };
     const m = /[#?&]id=(\d{9})(?:&pw=([^&\s]+))?/.exec(String(text || ''));
     return m ? { id: m[1], pw: m[2] ? decodeURIComponent(m[2]) : '' } : null;
   }
@@ -705,6 +710,7 @@
   }
   $('#scanQr').onclick = scanQr;
   function useLink(l) {
+    if (l.f) { pairJoin(l); return; } /* kod do wysyłania plików */
     $('#cId').value = R.fmtId(l.id); setPw(l.pw || '');
     if (l.id === cfg.id) { toast(T('To jest ID tego urządzenia.')); return; }
     if (l.pw) connectTo(l.id, l.pw, cfg.want || 2); else $('#cPw').focus();
@@ -755,14 +761,15 @@
     : new Promise((res) => { const id = R.hex(crypto.getRandomValues(new Uint8Array(12))); httpWait[id] = res; window.PakerAndroid.http(id, method, url, JSON.stringify(headers || {}), body == null ? '' : body); }));
   const acctErr = (e) => ({ net: T('Nie udało się połączyć z Google. Spróbuj ponownie.'), denied: T('Logowanie odrzucone.'), expired: T('Kod wygasł. Spróbuj ponownie.'), scope: T('Bez zgody na folder programu na Dysku Google lista komputerów nie zadziała.'), other: T('To inne konto Google niż dotychczas. Najpierw się wyloguj.'), badcode: T('Na zaufanym urządzeniu wpisano inny kod. Spróbuj ponownie.') }[e && e.message] || T('Nie udało się połączyć z Google. Spróbuj ponownie.'));
   /* zdalna osoba nie może włączyć stałego dostępu za plecami właściciela */
-  function acctBlocked() {
+  function acctBlocked(title) {
     if (!backend || !backend.sessions().length) return false;
-    info(T('Moje komputery'), T('Ktoś jest teraz połączony z tym urządzeniem. Dla bezpieczeństwa najpierw zakończ połączenie.')); return true;
+    info(title || T('Moje komputery'), T('Ktoś jest teraz połączony z tym urządzeniem. Dla bezpieczeństwa najpierw zakończ połączenie.')); return true;
   }
   function acctApply() {
-    if (!A) return;
-    if (!A.member && (cfg.acctOn || cfg.acctCode)) { cfg.acctOn = false; cfg.acctCode = false; store.set('acctTotp', ''); saveCfg(); }
-    if (desktop) window.paker.always({ on: A.member && cfg.acctOn, awake: cfg.awake, open: T('Otwórz program'), quit: T('Zakończ (wyłącza stały dostęp)') });
+    if (A && !A.member && (cfg.acctOn || cfg.acctCode)) { cfg.acctOn = false; cfg.acctCode = false; store.set('acctTotp', ''); saveCfg(); }
+    const acct = !!(A && A.member && cfg.acctOn);
+    if (desktop) window.paker.always({ on: acct || (filesWanted() && !!cfg.filesBg), awake: acct && cfg.awake, open: T('Otwórz program'), quit: acct ? T('Zakończ (wyłącza stały dostęp)') : T('Zakończ') });
+    if (filesInit.ready) { hostApply(); renderFilesBtn(); }
     if (backend && backend.passwords) backend.passwords();
   }
   /* połączenie z własnego urządzenia: bez pytania, ewentualnie z kodem z aplikacji */
@@ -927,6 +934,169 @@
     const list = store.get('recent', []).filter((r) => r.id !== id);
     const prev = store.get('recent', []).find((r) => r.id === id) || {};
     list.unshift({ id, name, os, t: Date.now(), alias: prev.alias, fav: prev.fav, enc: prev.enc }); store.set('recent', list.slice(0, 50)); renderRecent();
+  }
+
+
+  /* ====================== wysyłanie plików między własnymi urządzeniami ====================== */
+  const FL = window.PakerFiles, AF = window.PakerFilesAndroid, PF = desktop && window.paker.files;
+  const filesCan = !!((PF && window.paker.canSave()) || (AF && window.PakerAndroid.secret));
+  let pairs = [], FM = null, pairing = null; /* pairs: [{ id, name, os, key }] */
+  const ownKey = (id) => R.hmac(A.hostPassword(id), R.utf8('files'));
+  const ownPeers = () => (A && A.member ? A.devices.filter((d) => !d.me && !pairs.some((p) => p.id === d.id)).map((d) => ({ id: d.id, name: d.name, os: d.os, own: true })) : []);
+  const filePeers = () => pairs.concat(ownPeers());
+  const filesWanted = () => !!(PF && filesCan && (pairs.length || (A && A.member)));
+  function filePws() { const a = pairs.map((p) => ({ pw: p.key, files: p.id })); if (A && A.member) a.push({ pw: ownKey(cfg.id), files: 'own' }); if (pairing) a.push({ pw: pairing.token, pair: true }); return a; }
+  async function savePairs() { store.set('pairs', await acctSecret('enc', JSON.stringify(pairs))); acctApply(); hostApply(); renderFilesBtn(); }
+  const fileErr = { disk: T('Brak miejsca albo prawa zapisu na drugim urządzeniu.'), changed: T('Plik zmienił się albo zniknął.'), cancel: T('Anulowano na drugim urządzeniu.'), net: T('Połączenie zostało przerwane.'), error: T('Nie udało się wysłać pliku.') };
+  function filesInit() {
+    FM = new FL.Manager({
+      peers: filePeers, keep: () => android && !document.hidden,
+      dial: (p) => { const c = new R.Controller({ signal: signalUrl(), ice: iceServers(), target: p.id, password: p.own ? ownKey(p.id) : p.key, files: true, pid: cfg.id, want: 1, name: cfg.name, os: myOs }); c.connect(); return c; },
+      sink: async (name, size) => {
+        if (PF) { const id = await PF.inOpen(name, size); return { write: (u) => PF.inWrite(id, u), end: (ok) => PF.inEnd(id, ok) }; }
+        const id = AF.inOpen(name, size); if (!id) throw new Error('disk');
+        return { write: async (u) => { if (!AF.inWrite(id, R.b64(u))) throw new Error('disk'); }, end: async (ok) => AF.inEnd(id, !!ok) };
+      },
+      received: (f) => {
+        const title = T('Odebrano plik od: {n}', { n: f.from }); toast(title + ' · ' + f.name, 5000);
+        filesDone.unshift(f); filesDone.length = Math.min(filesDone.length, 5);
+        if (PF) PF.note(title, f.name, f.path); else AF.note(title, f.name);
+      },
+      unpaired: async (id) => { if (!pairs.some((p) => p.id === id)) return; pairs = pairs.filter((p) => p.id !== id); FM.forget(id); await savePairs(); filesDraw(); },
+      failed: (f) => { if (f.why !== 'net') toast(T('Nie udało się odebrać: {n}', { n: f.name }), 5000); },
+      change: () => { if (filesInit.t) return; filesInit.t = setTimeout(() => { filesInit.t = 0; filesDraw(); }, 150); },
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { FM.wait.clear(); FM.tick(); } });
+    /* przerwana kolejka z poprzedniego uruchomienia (komputer) */
+    if (PF) for (const q of store.get('filesQ', [])) FM.add(q.id, [fromToken(q)]);
+    filesInit.ready = true;
+  }
+  const filesDone = [];
+  const fromToken = (t) => ({ name: t.name, size: t.size, token: t.token, drop: () => PF.drop(t.token), open: async () => { const n = await PF.size(t.token); return n < 0 ? null : FL.blocks(n, (o, l) => PF.read(t.token, o, l)); } });
+  const fromShared = (s) => ({ name: s.name, size: s.size, drop: () => AF.sharedClose(s.i), open: async () => { if (!AF.sharedOpen(s.i)) return null; return FL.blocks(s.size, async (o, n) => R.unb64(AF.sharedRead(s.i, n))); } });
+  async function pickFiles() {
+    if (PF) return tokens(await PF.pick());
+    return new Promise((res) => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.onchange = () => res(Array.from(i.files).map(FL.fromBlob)); i.oncancel = () => res([]); i.click(); });
+  }
+  function tokens(list) { if (list.some((x) => x.dir)) toast(T('Folderu nie da się wysłać. Spakuj go do pliku ZIP.'), 5000); return list.filter((x) => x.token).map(fromToken); }
+  /* przycisk na ekranie głównym i postęp w powiadomieniu telefonu */
+  function filesBusy() {
+    if (!FM) return null; const q = FM.queue.find((x) => x.state === 'send'), n = Array.from(FM.incoming.values())[0];
+    const x = q ? { name: q.name, got: q.sent, size: q.size, out: true } : n || null; if (!x) return null;
+    return { name: x.name, out: !!x.out, p: x.size > 0 ? Math.min(100, Math.floor(x.got / x.size * 100)) : -1 };
+  }
+  function renderFilesBtn() {
+    const b = $('#filesBtn'); b.hidden = !filesCan; if (!filesCan) return; const s = filesBusy(), pc = s && s.p >= 0 ? ` ${s.p}%` : '';
+    b.innerHTML = `${IC.file} ${s ? (s.out ? T('Wysyłanie…') : T('Odbieranie…')) + pc : T('Wyślij pliki')}`;
+    if (AF) AF.busy(s ? (s.out ? T('Wysyłanie…') : T('Odbieranie…')) + ' ' + s.name : '', s ? s.p : -1);
+  }
+  let picked = [];
+  function filesDraw() {
+    renderFilesBtn(); if (PF && filesInit.ready) store.set('filesQ', FM.queue.filter((q) => q.src.token && q.state !== 'ok').map((q) => ({ id: q.id, token: q.src.token, name: q.name, size: q.size })));
+    const d = $('#fBox'); if (!d) return; const peers = filePeers(), nm = (id) => (peers.find((p) => p.id === id) || {}).name || R.fmtId(id);
+    const sum = picked.reduce((a, x) => a + Math.max(0, x.size), 0);
+    $('#fPicked', d).innerHTML = picked.length ? `<b>${picked.length === 1 ? esc(picked[0].name) : T('Wybrane pliki: {n}', { n: picked.length })}</b> <small class="muted">${fmtSize(sum)}</small>` : `<span class="muted">${desktop ? T('Wybierz pliki albo przeciągnij je na okno programu.') : T('Wybierz pliki, a potem urządzenie.')}</span>`;
+    $('#fClear', d).hidden = !picked.length;
+    $('#fPeers', d).innerHTML = peers.map((p, i) => {
+      const on = FM.online(p.id), w = FM.wait.get(p.id), st = on ? T('połączone') : FM.dialing.has(p.id) ? T('Łączenie…') : w && w.why === 'badpw' ? T('Usunięto parowanie. Dodaj urządzenie jeszcze raz.') : FL.COMPUTER.test(p.os) ? (w ? T('niedostępne') : T('gotowe')) : T('otwórz program na tym urządzeniu');
+      return `<li><span class="dot${on ? ' on' : ''}"></span><button class="rc" type="button" data-p="${i}"><b>${esc(p.name || R.fmtId(p.id))}</b><small>${esc(OS_NAME[p.os] || p.os || '')} · ${st}</small></button><button class="btn sm${picked.length ? ' pri' : ''}" type="button" data-p="${i}">${T('Wyślij')}</button>${p.own ? '' : `<button class="ibtn sm" type="button" data-pd="${i}" title="${T('Usuń z listy')}">${IC.x}</button>`}</li>`;
+    }).join('') || `<li class="empty muted">${T('Najpierw dodaj urządzenie. Robi się to raz.')}</li>`;
+    const bar = (name, who, got, size, st, k) => `<div class="frow"><div class="fname"><b>${esc(name)}</b><small class="${st && st.bad ? 'bad' : 'muted'}">${esc(who)} · ${st ? st.text : size > 0 ? `${fmtSize(got)} / ${fmtSize(size)}` : fmtSize(got)}</small></div>${k}</div>${st ? '' : `<div class="fbar"><i style="width:${size > 0 ? Math.min(100, got / size * 100) : 100}%"></i></div>`}`;
+    const x = (k) => `<button class="ibtn sm" type="button" data-qx="${k}" title="${T('Anuluj')}">${IC.x}</button>`;
+    $('#fQueue', d).innerHTML = Array.from(FM.incoming.values()).map((n) => bar(n.name, '← ' + n.from, n.got, n.size, null, '')).join('') + FM.queue.map((q) => bar(q.name, '→ ' + nm(q.id), q.sent, q.size, q.state === 'send' ? null : q.state === 'ok' ? { text: '✔ ' + T('wysłano') } : q.state === 'err' ? { text: fileErr[q.err] || fileErr.error, bad: true } : { text: FM.online(q.id) ? T('czeka w kolejce') : T('wyśle się, gdy urządzenie będzie dostępne') },
+      (q.state === 'err' ? `<button class="btn sm" type="button" data-qr="${q.k}">${T('Ponów')}</button>` : '') + (q.state === 'ok' ? '' : x(q.k)))).join('')
+      + filesDone.map((f, i) => bar(f.name, '← ' + f.from, 0, 0, { text: '✔ ' + T('odebrano') + ' · ' + fmtSize(f.size) }, PF ? `<button class="btn sm" type="button" data-fs="${i}">${T('Pokaż')}</button>` : '')).join('');
+    $$('[data-p]', d).forEach((b) => { b.onclick = async () => { const p = peers[Number(b.dataset.p)]; if (!picked.length) picked = await pickFiles(); if (!picked.length) return; const l = picked; picked = []; FM.clearDone(); FM.add(p.id, l); filesDraw(); }; });
+    $$('[data-pd]', d).forEach((b) => { b.onclick = async () => { const p = peers[Number(b.dataset.pd)]; const y = await modal(`<h3>${T('Usunąć urządzenie {n}?', { n: esc(p.name) })}</h3><p>${T('Nie będzie można już wysyłać plików między tymi urządzeniami.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn danger" data-close="y">${T('Usuń')}</button></div>`); if (y === 'y') { pairs = pairs.filter((q) => q.id !== p.id); FM.forget(p.id, true); await savePairs(); } filesWindow(); }; });
+    $$('[data-qx]', d).forEach((b) => { b.onclick = () => FM.remove(Number(b.dataset.qx)); });
+    $$('[data-qr]', d).forEach((b) => { b.onclick = () => FM.retry(Number(b.dataset.qr)); });
+    $$('[data-fs]', d).forEach((b) => { b.onclick = () => PF.show(filesDone[Number(b.dataset.fs)].path); });
+  }
+  function filesWindow(add) {
+    if (!filesCan || !FM) return; if (add && add.length) picked = picked.concat(add);
+    return modal(`<h3>${IC.file} ${T('Wyślij pliki')}</h3><div id="fBox">
+      <div class="fpick"><div id="fPicked"></div><button class="ibtn sm" id="fClear" type="button" title="${T('Usuń z listy')}" hidden>${IC.x}</button><span class="sp"></span><button class="btn sm" id="fPick" type="button">${T('Wybierz pliki')}</button></div>
+      <ul class="list" id="fPeers"></ul><button class="btn wide" id="fAdd" type="button">${IC.plug} ${T('Dodaj urządzenie')}</button><div id="fQueue"></div>
+      ${PF ? `<label class="chk"><input type="checkbox" id="fBg"${cfg.filesBg ? ' checked' : ''}> <span>${T('Odbieraj pliki także po zamknięciu okna (program działa obok zegara)')}</span></label>` : ''}</div>
+      <div class="row">${PF ? `<button class="btn sm" id="fDir" type="button">${T('Folder z odebranymi')}</button>` : ''}<span class="sp"></span><button class="btn" data-close="">${T('Zamknij')}</button></div>`, (d) => {
+      $('#fPick', d).onclick = async () => { const l = await pickFiles(); if (l.length) { picked = picked.concat(l); filesDraw(); } };
+      $('#fClear', d).onclick = () => { for (const s of picked) if (s.drop) s.drop(); picked = []; filesDraw(); };
+      $('#fAdd', d).onclick = pairStart;
+      if (PF) { $('#fDir', d).onclick = () => PF.dir(); $('#fBg', d).onchange = (e) => { cfg.filesBg = e.target.checked; saveCfg(); acctApply(); if (cfg.filesBg && window.paker.platform() === 'win32') window.paker.loginItem(true); }; }
+      filesDraw(); FM.tick();
+    });
+  }
+  /* ---- parowanie: komputer pokazuje kod, drugie urządzenie go skanuje albo wpisuje ---- */
+  const pairLink = () => WEB_URL + '#id=' + cfg.id + '&f=' + pairing.token;
+  async function pairStart() {
+    if (acctBlocked(T('Dodaj urządzenie'))) return;
+    if (!PF) { await pairJoinWindow(); return; }
+    const old = !!pairing; pairing = { token: R.newPassword() + R.newPassword().slice(0, 4), bad: 0, until: Date.now() + 5 * 60000 }; if (!old) hostApply();
+    const v = await modal(`<h3>${T('Dodaj urządzenie')}</h3><p>${T('Na telefonie otwórz program Pomoc i Dostęp Zdalny i naciśnij „Zeskanuj kod QR”. Na drugim komputerze wybierz „Wyślij pliki”, „Dodaj urządzenie” i „Mam kod z innego komputera”.')}</p>
+      <div class="qrbox" id="pQr"></div><p class="center big mono" id="pCode">${esc(cfg.id + '-' + pairing.token)}</p><p class="muted center" id="pWait">${T('Czekam na drugie urządzenie…')}</p>
+      <p class="muted">${T('Kod działa 5 minut i pozwala tylko na przesyłanie plików. Pokazuj go wyłącznie własnym urządzeniom.')}</p>
+      <div class="row"><button class="btn" id="pHave" type="button">${T('Mam kod z innego komputera')}</button><span class="sp"></span><button class="btn" data-close="">${T('Zamknij')}</button></div>`, (d, close) => {
+      $('#pQr', d).appendChild(qrCanvas(pairLink(), 260)); $('#pHave', d).onclick = () => close('have'); pairing.close = close;
+      const t = setInterval(() => { if (!$('#pQr') || !pairing) return clearInterval(t); if (Date.now() > pairing.until) { clearInterval(t); close(null); } }, 1000);
+    });
+    pairing = null; hostApply();
+    if (v === 'have') await pairJoinWindow(); else filesWindow();
+  }
+  /* strona pokazująca kod: nadaje klucz na stałe */
+  function pairAccept(s) {
+    s.on('fmsg', async (m) => {
+      if (m.a !== 'pair' || !pairing || !s.peerId || s.peerId === cfg.id) { s.close('local'); return; }
+      const p = { id: s.peerId, name: s.peerName, os: s.peerOs, key: R.hex(crypto.getRandomValues(new Uint8Array(24))) }, done = pairing.close; pairing = null;
+      s.send({ t: 'f', a: 'paired', key: p.key, name: cfg.name, os: myOs });
+      await pairSave(p); toast(T('Dodano: {n}', { n: p.name }), 5000); if (done) done('ok');
+    });
+  }
+  async function pairSave(p) {
+    pairs = pairs.filter((q) => q.id !== p.id).concat(p); if (FM) { FM.forget(p.id); FM.wait.delete(p.id); }
+    if (PF && cfg.filesBg === undefined) { cfg.filesBg = true; saveCfg(); if (window.paker.platform() === 'win32') window.paker.loginItem(true); }
+    if (android && window.PakerAndroid.askNotifications) window.PakerAndroid.askNotifications(); /* powiadomienie o odebranym pliku */
+    await savePairs();
+  }
+  async function pairJoinWindow() {
+    let code = '';
+    const v = await modal(`<h3>${T('Dodaj urządzenie')}</h3><p>${android ? T('Na komputerze otwórz program i wybierz „Wyślij pliki”, a potem „Dodaj urządzenie”. Zeskanuj kod, który się pojawi.') : T('Wpisz kod widoczny na drugim komputerze (Wyślij pliki › Dodaj urządzenie).')}</p>
+      ${android && !isTv ? `<button class="btn wide pri" data-close="scan" type="button">${IC.scan} ${T('Zeskanuj kod QR')}</button>` : ''}<input id="jnIn" class="codein" maxlength="120" placeholder="123456789-abcdefgh23" autocomplete="off" autocapitalize="none" spellcheck="false"${android ? '' : ' autofocus'}><p class="bad" id="jnBad" hidden>${T('Nieprawidłowy kod.')}</p>
+      <div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" id="jnOk" type="button">OK</button></div>`, (d, close) => {
+      const go = () => { const l = parseLink($('#jnIn', d).value); if (l && l.f && l.id !== cfg.id) { code = l; close('ok'); } else $('#jnBad', d).hidden = false; };
+      $('#jnOk', d).onclick = go; $('#jnIn', d).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+    });
+    if (v === 'scan') { scanQr(); return; }
+    if (v === 'ok') await pairJoin(code); else filesWindow();
+  }
+  async function pairJoin(l) {
+    if (!filesCan) { info(T('Wyślij pliki'), T('Wysyłanie plików działa w programie na Windows, macOS, Linuksa i Androida.')); return; }
+    if (l.id === cfg.id) { toast(T('To jest ID tego urządzenia.')); return; }
+    let why = 'net', got = null; const c = new R.Controller({ signal: signalUrl(), ice: iceServers(), target: l.id, password: l.f, files: true, pid: cfg.id, want: 1, name: cfg.name || T('(bez nazwy)'), os: myOs });
+    await modal(`<h3>${T('Dodaj urządzenie')}</h3><p class="center">${T('Łączenie…')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button></div>`, (d, close) => {
+      c.on('files', () => c.send({ t: 'f', a: 'pair' }));
+      c.on('fmsg', (m) => { if (m.a === 'paired' && /^[0-9a-f]{48}$/.test(m.key)) { got = { id: l.id, key: m.key, name: String(m.name || '').slice(0, 60), os: String(m.os || '').slice(0, 20) }; c.close('local'); close('ok'); } });
+      c.on('closed', (r) => { why = r; if (!got) close(null); }); c.connect();
+    });
+    if (!got) { const stopped = !c.closedFlag; c.close('local'); if (!stopped) await info(T('Dodaj urządzenie'), why === 'badpw' ? T('Kod jest nieprawidłowy albo wygasł. Pokaż na komputerze nowy.') : REASON[why] || REASON.error); if (picked.length) filesWindow(); return; }
+    await pairSave(got); toast(T('Dodano: {n}', { n: got.name }), 5000); filesWindow();
+  }
+  /* host włączony dla pomocy zdalnej, dla plików albo dla obu; bez zgody na połączenia działa wyłącznie dla plików */
+  function hostApply() {
+    if (!PF || !backend) return;
+    const need = cfg.allow || filesWanted() || !!pairing;
+    if (need && !backend.h) backend.start(); else if (!need && backend.h) backend.stop();
+    if (!cfg.allow) setNet('stop');
+  }
+  $('#filesBtn').onclick = () => filesWindow();
+  window.PakerShared = () => { let l = []; try { l = JSON.parse(AF.shared()); } catch (e) { /* nic */ } if (l.length && FM) filesWindow(l.map(fromShared)); };
+  if (filesCan) (async () => {
+    try { const v = store.get('pairs', ''); pairs = v ? JSON.parse(await acctSecret('dec', v)) : []; } catch (e) { pairs = []; }
+    if (!Array.isArray(pairs)) pairs = [];
+    filesInit(); acctApply(); hostApply(); renderFilesBtn(); if (AF) window.PakerShared();
+  })(); else renderFilesBtn();
+  if (PF) {
+    document.addEventListener('dragover', (e) => { if (!C && e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault(); });
+    document.addEventListener('drop', async (e) => { if (C || !e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); const l = tokens(await PF.dropped(e.dataTransfer.files)); if (l.length) filesWindow(l); });
   }
 
   $('#conForm').addEventListener('submit', (e) => {

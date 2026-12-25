@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const sync = (k) => ipcRenderer.sendSync('sync', k);
 contextBridge.exposeInMainWorld('paker', {
   guardWatch: (on) => ipcRenderer.send('guardWatch', !!on),
@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('paker', {
     close: (id) => ipcRenderer.send('term', 'close', id),
     on: (cb) => ipcRenderer.on('term', (e, id, type, a, b) => cb(id, type, a, b)),
   },
+  files: Object.assign({ dropped: (list) => ipcRenderer.invoke('files', 'add', Array.from(list || []).map((f) => webUtils.getPathForFile(f)).filter(Boolean)) },
+    Object.fromEntries(['pick', 'size', 'read', 'drop', 'inOpen', 'inWrite', 'inEnd', 'show', 'dir', 'note'].map((op) => [op, (...a) => ipcRenderer.invoke('files', op, ...a)]))),
   lan: {
     nets: () => sync('lanNets'),
     connect: (key, host, port) => ipcRenderer.send('lan', 'connect', key, host, port),
