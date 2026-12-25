@@ -1,0 +1,84 @@
+name: Home Assistant
+on:
+  push:
+    branches: ['ha-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: enigma/go.mod, cache-dependency-path: enigma/go.sum }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: enigma/build-ha.sh 9.9.9 && (cd enigma && go vet . && go test .)
+      - name: Dodatek w kontenerze (jak buduje go Home Assistant)
+        run: |
+          mkdir -p srv/v9.9.9 && cp enigma/dist/Remote-HomeAssistant-* srv/v9.9.9/
+          (cd srv && python3 -m http.server 8099 --bind 127.0.0.1 &) ; sleep 2
+          docker build --network host -t dodatek --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=9.9.9 --build-arg BASE=http://127.0.0.1:8099 --build-arg SUM_amd64=$(sha256sum enigma/dist/Remote-HomeAssistant-amd64 | cut -d' ' -f1) homeassistant
+          docker run --rm dodatek /paker-remote version | grep -x 9.9.9
+      - name: Prawdziwy Home Assistant
+        run: |
+          mkdir -p cfg && printf 'default_config:\nhttp:\n' > cfg/configuration.yaml
+          docker run -d --name ha --network host -v $PWD/cfg:/config ghcr.io/home-assistant/home-assistant:stable
+          for i in $(seq 90); do curl -fsS http://127.0.0.1:8123/api/onboarding >/dev/null 2>&1 && break; sleep 2; done
+          P=$(openssl rand -hex 12); echo "$P" > hapw
+          code=$(curl -fsS http://127.0.0.1:8123/api/onboarding/users -H 'Content-Type: application/json' -d "{\"client_id\":\"http://127.0.0.1:8123/\",\"name\":\"Paker\",\"username\":\"paker\",\"password\":\"$P\",\"language\":\"pl\"}" | jq -r .auth_code)
+          tok=$(curl -fsS http://127.0.0.1:8123/auth/token -d grant_type=authorization_code -d code=$code -d client_id=http://127.0.0.1:8123/ | jq -r .access_token)
+          for s in core_config analytics; do curl -fsS -X POST http://127.0.0.1:8123/api/onboarding/$s -H "Authorization: Bearer $tok" -H 'Content-Type: application/json' -d '{}'; done
+          curl -fsS -X POST http://127.0.0.1:8123/api/onboarding/integration -H "Authorization: Bearer $tok" -H 'Content-Type: application/json' -d '{"client_id":"http://127.0.0.1:8123/","redirect_uri":"http://127.0.0.1:8123/"}' >/dev/null
+      - name: Sieć i atrapa Supervisora
+        run: |
+          echo '127.0.0.1 supervisor' | sudo tee -a /etc/hosts
+          sudo ip link add hassio type dummy; sudo ip addr add 172.30.32.1/23 dev hassio; sudo ip addr add 172.30.32.2/23 dev hassio; sudo ip link set hassio up
+          sudo $(which node) tests/ha/supervisor.js > sup.log 2>&1 &
+          mkdir -p data; echo '{}' > data/options.json; cp enigma/dist/Remote-HomeAssistant-amd64 paker-remote
+          cat > run.sh <<'S'
+          while :; do docker run --rm --name dodatek --network host -e SUPERVISOR_TOKEN=test -v $PWD/data:/data dodatek; rm -f /tmp/restart; sleep 2; done
+          S
+          nohup bash run.sh > dodatek.log 2>&1 &
+          for i in $(seq 40); do curl -fsS --interface 172.30.32.2 http://172.30.32.1:62123/api/state > st.json 2>/dev/null && jq -e '.status.state=="on"' st.json >/dev/null && break; sleep 2; done
+          cat dodatek.log; jq -e '.status.state=="on"' st.json
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://172.30.32.1:62123/)" = 403
+          jq --arg p "$(cat hapw)" '{id,password,haPassword:$p}' st.json > test.json
+      - name: Zdjęcia strony dodatku
+        run: |
+          mkdir -p shots; npm i --no-save playwright@1 >/dev/null; npx playwright install chromium >/dev/null
+          (python3 - <<'P' &
+          import http.server,urllib.request,http.client
+          class H(http.server.BaseHTTPRequestHandler):
+              def go(s):
+                  c=http.client.HTTPConnection('172.30.32.1',62123,source_address=('172.30.32.2',0)); n=int(s.headers.get('Content-Length',0))
+                  c.request(s.command,s.path,s.rfile.read(n),{'Content-Type':s.headers.get('Content-Type','')}); r=c.getresponse(); b=r.read()
+                  s.send_response(r.status); s.send_header('Content-Type',r.getheader('Content-Type','')); s.send_header('Content-Length',str(len(b))); s.end_headers(); s.wfile.write(b)
+              do_GET=do_POST=go
+              def log_message(s,*a): pass
+          http.server.ThreadingHTTPServer(('127.0.0.1',8077),H).serve_forever()
+          P
+          ); sleep 1
+          node -e "const{chromium}=require('playwright');(async()=>{const b=await chromium.launch();for(const[n,w,h,c]of[['panel-pc',1000,700,'dark'],['panel-tel',390,800,'light']]){const p=await b.newPage({viewport:{width:w,height:h},locale:'pl-PL',colorScheme:c});await p.goto('http://127.0.0.1:8077/');await p.waitForTimeout(1200);await p.screenshot({path:'shots/'+n+'.png'})}await b.close()})()"
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true; ./sync.sh; gradle -p android assembleDebug --no-daemon -q
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            node tests/ha/phone.js test.json shots
+      - if: always()
+        run: |
+          tail -20 dodatek.log; docker logs ha 2>&1 | tail -15
+          cd shots && for f in *.png; do convert "$f" -resize 40% -quality 70 "${f%.png}.jpg" || true; done; for f in *.jpg; do echo "@@$f"; base64 -w0 "$f"; echo; done

@@ -1,0 +1,17 @@
+:root{--bg:#f3f5fa;--panel:#fff;--line:#d5dbe8;--txt:#172033;--mut:#5a6785;--acc:#1677d9;--ok:#1f9d6b;--bad:#cf3550;--warn:#a86800}
+:root.dark{--bg:#0f1420;--panel:#171e2e;--line:#2a3550;--txt:#e7ecf6;--mut:#8b97b3;--acc:#3b9eff;--ok:#34c98b;--bad:#f0586b;--warn:#f5b53d}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--txt);font:15px/1.45 Roboto,"Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header img{width:32px;height:32px}h1{font-size:16px;margin:0;line-height:1.25}h1 span{font-size:.76em;font-weight:500;opacity:.7}header small{color:var(--mut);font-size:12px}
+main{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;padding:12px;max-width:900px;width:100%;margin:0 auto;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font-size:15px;margin:0 0 10px}p{margin:0 0 10px;color:var(--mut)}
+.st{display:flex;align-items:center;gap:8px;margin-bottom:12px}.dot{width:11px;height:11px;border-radius:50%;background:var(--warn);flex:none}.dot.on{background:var(--ok)}.dot.off{background:var(--bad)}
+.kv{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0}.kv span{color:var(--mut);width:70px;flex:none}.kv b{flex:1;font:600 19px ui-monospace,Consolas,monospace;word-break:break-all}
+button{font:inherit;color:var(--txt);background:transparent;border:1px solid var(--line);border-radius:9px;padding:8px 12px;min-height:40px;cursor:pointer}button:hover{border-color:var(--acc)}
+.qr{text-align:center}.qr canvas{width:min(260px,100%);border-radius:10px;background:#fff}
+ol{margin:0;padding-left:20px;color:var(--mut)}li{margin-bottom:6px}
+label{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}label input{width:20px;height:20px;accent-color:var(--acc);flex:none}label small{display:block;color:var(--mut)}
+a{color:var(--acc)}.err{color:var(--bad)}
+footer{display:flex;justify-content:space-between;gap:12px;padding:9px 14px;border-top:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--mut)}

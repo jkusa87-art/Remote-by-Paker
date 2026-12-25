@@ -2,6 +2,7 @@ package io.github.jkusa87art.remote
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -9,16 +10,24 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Base64
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
@@ -27,6 +36,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
@@ -36,6 +46,14 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
+    private lateinit var home: HomeView
+    private var video: View? = null
+    private var videoEnd: WebChromeClient.CustomViewCallback? = null
+    private var netWatch: ConnectivityManager.NetworkCallback? = null
+    private val local = LanLocal { type, key, v ->
+        val s = when (v) { is ByteArray -> Base64.encodeToString(v, Base64.NO_WRAP); null -> ""; else -> v.toString() }
+        runOnUiThread { if (!isDestroyed) web.evaluateJavascript("window.onPakerLan&&onPakerLan('$type','$key','$s')", null) }
+    }
     private var texts: Context? = null
     private var pendingPerm: PermissionRequest? = null
     private var fileCb: ValueCallback<Array<Uri>>? = null
@@ -55,6 +73,7 @@ class MainActivity : Activity() {
         const val REQ_NOTIF = 14
         const val REQ_MIC = 15
         const val HOST = "appassets.androidplatform.net"
+        const val HOME = "io.github.jkusa87art.remote.HOME"
         val OK_SCHEME = Regex("^(https?|mailto):", RegexOption.IGNORE_CASE)
     }
 
@@ -62,9 +81,10 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.parseColor("#0F1420")
         window.navigationBarColor = Color.parseColor("#0F1420")
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true) // tylko wersja testowa
         web = WebView(this)
         web.setBackgroundColor(Color.parseColor("#0F1420"))
-        setContentView(PakerEdge.wrap(this, web))
+        val root = FrameLayout(this); root.addView(web, HomeView.full())
 
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         val s = web.settings
@@ -80,11 +100,16 @@ class MainActivity : Activity() {
                 if (request.url.host == HOST) return false
                 openUrl(request.url.toString()); return true
             }
-            override fun onPageFinished(view: WebView?, url: String?) { ready = true; pendingLink?.let { deliverLink(it) }; pendingLink = null }
+            override fun onPageFinished(view: WebView?, url: String?) { ready = true; pendingLink?.let { deliverLink(it) }; pendingLink = null; pendingHome?.let { openHome(it) }; pendingHome = null }
         }
-        web.webChromeClient = object : WebChromeClient() {
+        val chrome = object : WebChromeClient() {
             // bez domyślnego szarego obrazka ze strzałką w pustym filmie
             override fun getDefaultVideoPoster(): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                if (video != null) { callback.onCustomViewHidden(); return }
+                video = view; videoEnd = callback; view.setBackgroundColor(Color.BLACK); root.addView(view, HomeView.full())
+            }
+            override fun onHideCustomView() { video?.let { root.removeView(it) }; video = null; videoEnd?.onCustomViewHidden(); videoEnd = null }
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
                     val res = request.resources.filter { it == PermissionRequest.RESOURCE_VIDEO_CAPTURE || it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
@@ -100,18 +125,40 @@ class MainActivity : Activity() {
                 return try { startActivityForResult(params.createIntent(), REQ_FILE); true } catch (e: Exception) { fileCb = null; false }
             }
         }
+        web.webChromeClient = chrome
+        home = HomeView(this, chrome, { openUrl(it) }) { homeEvent(it) }
+        root.addView(home, HomeView.full())
+        setContentView(PakerEdge.wrap(this, root))
         web.addJavascriptInterface(Bridge(), "PakerAndroid")
         web.addJavascriptInterface(PakerFolder.Js(this), "PakerFolderAndroid")
         Hub.listener = { ev -> runOnUiThread { if (ready) web.evaluateJavascript("window.PakerHostEvent&&PakerHostEvent(" + JSONObject.quote(ev.toString()) + ")", null) } }
         web.loadUrl("https://$HOST/assets/index.html")
         handleIntent(intent)
+        // zmiana sieci (Wi-Fi w domu, internet komórkowy poza domem): Home Assistant łączy się od nowa od razu
+        netWatch = object : ConnectivityManager.NetworkCallback() {
+            private var last: Network? = null
+            override fun onAvailable(network: Network) { val was = last; last = network; if (was != null && was != network) runOnUiThread { homeEvent("net") } }
+        }
+        try { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(netWatch!!) } catch (_: Exception) { netWatch = null }
     }
+
+    private fun homeEvent(e: String) { if (ready && !isDestroyed) web.evaluateJavascript("window.onPakerHome&&onPakerHome('$e')", null) }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (video != null) { video?.let { (it.parent as? ViewGroup)?.removeView(it) }; video = null; videoEnd?.onCustomViewHidden(); videoEnd = null }
+        else if (home.shown) home.goBack() else @Suppress("DEPRECATION") super.onBackPressed()
+    }
+    override fun onStop() { super.onStop(); homeEvent("pause") }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleIntent(intent) }
     private fun handleIntent(i: Intent?) {
+        if (i?.action == HOME) i.getStringExtra("id")?.let { if (Regex("[1-9][0-9]{8}").matches(it)) { if (ready) openHome(it) else pendingHome = it } }
         val u = i?.data?.toString() ?: return
         if (ready) deliverLink(u) else pendingLink = u
     }
+    private var pendingHome: String? = null
+    private fun openHome(id: String) = web.evaluateJavascript("window.PakerOpenHome&&PakerOpenHome('$id')", null)
     private fun deliverLink(u: String) = web.evaluateJavascript("window.PakerOpenLink&&PakerOpenLink(" + JSONObject.quote(u) + ")", null)
 
     override fun onResume() {
@@ -119,6 +166,7 @@ class MainActivity : Activity() {
         HostService.clearRequest(this)
         if (ready) web.evaluateJavascript("window.PakerHostEvent&&PakerHostEvent('{\"e\":\"perm\"}')", null)
         Hub.core?.resend()
+        homeEvent("resume")
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -152,6 +200,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         Hub.listener = null
+        netWatch?.let { try { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } catch (_: Exception) {} }
+        local.stop(); home.hide()
         web.removeJavascriptInterface("PakerAndroid")
         web.destroy()
         super.onDestroy()
@@ -212,6 +262,30 @@ class MainActivity : Activity() {
             GoogleBox.call(method, url, headers, body) { c, t -> done(c, t) }
         }
         @JavascriptInterface fun secret(op: String, v: String): String = GoogleBox.secret(op, v)
+        /* ---- Home Assistant i panele urządzeń z drugiej sieci ---- */
+        @JavascriptInterface fun lanListen(owner: String, host: String, port: Int): Int = local.listen(owner, host, port)
+        @JavascriptInterface fun lanDeliver(key: String, b64: String) = local.deliver(key, Base64.decode(b64, Base64.DEFAULT))
+        @JavascriptInterface fun lanAck(key: String, n: Int) = local.ack(key, n)
+        @JavascriptInterface fun lanFinish(key: String) = local.finish(key)
+        @JavascriptInterface fun lanStop() = local.stop()
+        @JavascriptInterface fun homeOpen(o: String) { runOnUiThread { if (!isDestroyed) home.open(JSONObject(o)) } }
+        @JavascriptInterface fun homeSay(text: String) { runOnUiThread { home.say(text) } }
+        @JavascriptInterface fun homeBack() { runOnUiThread { home.back() } }
+        @JavascriptInterface fun homeClose() { runOnUiThread { home.hide() } }
+        @JavascriptInterface fun canPin(): Boolean = Build.VERSION.SDK_INT >= 26 && getSystemService(ShortcutManager::class.java)?.isRequestPinShortcutSupported == true
+        /** Osobna ikona na ekranie telefonu, która od razu otwiera Home Assistanta. */
+        @JavascriptInterface fun homePin(id: String, name: String) {
+            if (Build.VERSION.SDK_INT < 26 || !Regex("[1-9][0-9]{8}").matches(id)) return
+            runOnUiThread {
+                val i = Intent(HOME).setClass(this@MainActivity, MainActivity::class.java).putExtra("id", id)
+                val s = ShortcutInfo.Builder(this@MainActivity, "home-$id").setShortLabel(name.take(30).ifBlank { "Home Assistant" })
+                    .setIcon(Icon.createWithResource(this@MainActivity, R.drawable.ic_home_pin)).setIntent(i).build()
+                try { getSystemService(ShortcutManager::class.java).requestPinShortcut(s, null) } catch (_: Exception) {}
+            }
+        }
+        @JavascriptInterface fun homeAsk(id: String, name: String, text: String, yes: String, no: String) {
+            runOnUiThread { if (!isFinishing) AlertDialog.Builder(this@MainActivity).setMessage(text).setPositiveButton(yes) { _, _ -> homePin(id, name) }.setNegativeButton(no, null).show() }
+        }
         @JavascriptInterface fun openUrl(url: String) = this@MainActivity.openUrl(url)
         @JavascriptInterface fun attention() { runOnUiThread { if (!hasWindowFocus()) startActivity(Intent(this@MainActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } }
         @JavascriptInterface fun setLang(code: String) {

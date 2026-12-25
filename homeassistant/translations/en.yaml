@@ -1,0 +1,5 @@
+configuration:
+  signal_server: { name: Own signalling server, description: "Optional. MQTT over WebSocket, for example wss://…" }
+  turn_url: { name: TURN server, description: "Optional. Helps when a direct connection is not possible." }
+  turn_user: { name: TURN user }
+  turn_password: { name: TURN password }

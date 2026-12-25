@@ -15,7 +15,8 @@ for f in sorted(glob.glob(os.path.join(ROOT, "i18n", "strings*.txt"))):
         D[p[0]] = p[1:]
 src = open(os.path.join(ROOT, "shared", "app.js"), encoding="utf-8").read()
 keys = set(m.group(1) for m in re.finditer(r"T\('((?:[^'\\]|\\.)*)'", src))
-miss = sorted(k for k in keys if k not in D)
+panel = set(m.group(1) for m in re.finditer(r"T\('((?:[^'\\]|\\.)*)'", open(os.path.join(ROOT, "enigma", "panel", "panel.js"), encoding="utf-8").read()))
+miss = sorted(k for k in keys | panel if k not in D)
 if miss: sys.exit("Brak tłumaczeń:\n" + "\n".join(miss))
 for k, v in D.items():
     want = sorted(set(re.findall(r"\{\w+\}", k)))
@@ -49,6 +50,9 @@ out = """/* Tłumaczenia interfejsu (plik generowany: tools/gen-i18n.py z i18n/*
   }
   return { NAMES, CODES, D, APP_NAMES, pick, translator };
 });
-""" % (json.dumps(NAMES, ensure_ascii=False), json.dumps(APP, ensure_ascii=False), json.dumps(CODES), json.dumps({k: D[k] for k in D if k in keys}, ensure_ascii=False, indent=0))
-open(os.path.join(ROOT, "shared", "i18n.js"), "w", encoding="utf-8").write(out)
-print(f"i18n.js: {len(keys)} tekstów × 14 języków")
+"""
+def write(path, k0):
+    open(os.path.join(ROOT, *path), "w", encoding="utf-8").write(out % (json.dumps(NAMES, ensure_ascii=False), json.dumps(APP, ensure_ascii=False), json.dumps(CODES), json.dumps({k: D[k] for k in D if k in k0}, ensure_ascii=False, indent=0)))
+write(["shared", "i18n.js"], keys)
+write(["enigma", "panel", "i18n.js"], panel)  # strona dodatku do Home Assistanta
+print(f"i18n.js: {len(keys)} tekstów × 14 języków; dodatek Home Assistant: {len(panel)}")

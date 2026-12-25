@@ -161,7 +161,7 @@ func (s *Session) onMsg(b []byte) {
 			s.name = cut(m.Name, 60)
 		}
 		s.mu.Unlock()
-		s.send(M{"t": "challenge", "nonce": s.nonce, "name": s.h.name(), "os": "enigma2", "v": 1})
+		s.send(M{"t": "challenge", "nonce": s.nonce, "name": s.h.name(), "os": osName(), "v": 1})
 		return
 	case "auth":
 		if s.ok.Load() {
@@ -174,7 +174,7 @@ func (s *Session) onMsg(b []byte) {
 			return
 		}
 		s.ok.Store(true)
-		s.send(M{"t": "accepted", "level": 3, "caps": M{"lan": true, "kind": "enigma"}, "displays": []int{}})
+		s.send(M{"t": "accepted", "level": 3, "caps": M{"lan": true, "kind": kindName()}, "displays": []int{}})
 		return
 	}
 	if !s.ok.Load() {
@@ -187,21 +187,44 @@ func (s *Session) onMsg(b []byte) {
 		}
 	case "lan-req":
 		n := localNets()
-		if len(n) == 0 {
+		if len(n) == 0 && service == nil {
 			s.send(M{"t": "lan", "ok": false, "why": "nonet"})
 			return
 		}
 		s.mu.Lock()
 		s.lanOK = true
 		s.mu.Unlock()
+		if service != nil { // Home Assistant: jedna usługa pod stałym adresem, reszta sieci tylko po włączeniu
+			if n == nil {
+				n = []Net{}
+			}
+			s.send(M{"t": "lan", "ok": true, "nets": n, "self": s.h.c.Lan, "all": s.h.c.Lan, "ha": M{"host": service.Host, "port": service.Port()}})
+			return
+		}
 		// self: usługi samego dekodera; all: także inne urządzenia w jego sieci
 		s.send(M{"t": "lan", "ok": true, "nets": n, "self": true, "all": s.h.c.Lan})
 	}
 }
 
+func osName() string {
+	if service != nil {
+		return service.OS
+	}
+	return "enigma2"
+}
+func kindName() string {
+	if service != nil {
+		return service.Kind
+	}
+	return "enigma"
+}
+
 func (h *Host) name() string {
 	if h.c.Name != "" {
 		return cut(h.c.Name, 40)
+	}
+	if service != nil {
+		return "Home Assistant"
 	}
 	return boxName()
 }

@@ -30,7 +30,7 @@ var reVirtual = regexp.MustCompile(`^(lo|tun|tap|wg|ppp|docker|br-|veth|sit|ip6)
 func localNets() (out []Net) {
 	ifs, _ := net.Interfaces()
 	for _, i := range ifs {
-		if i.Flags&net.FlagUp == 0 || reVirtual.MatchString(i.Name) {
+		if i.Flags&net.FlagUp == 0 || reVirtual.MatchString(i.Name) || (service != nil && service.Ignore != nil && service.Ignore.MatchString(i.Name)) {
 			continue
 		}
 		as, _ := i.Addrs()
@@ -78,6 +78,7 @@ func permitted(host string, nets []Net, lan bool) bool {
 
 type Gate struct {
 	send  func([]byte) bool
+	svc   *Service
 	lan   bool
 	nets  func() []Net
 	mu    sync.Mutex
@@ -101,7 +102,29 @@ type conn struct {
 }
 
 func NewGate(send func([]byte) bool, lan bool) *Gate {
-	return &Gate{send: send, lan: lan, nets: localNets, conns: map[uint32]*conn{}}
+	return &Gate{send: send, lan: lan, svc: service, nets: localNets, conns: map[uint32]*conn{}}
+}
+
+// Service – jedna wybrana usługa zamiast całego urządzenia (Home Assistant). nil: dekoder.
+type Service struct {
+	Host   string
+	Port   func() int
+	Dial   func(ctx context.Context) (net.Conn, error)
+	OS     string
+	Kind   string
+	Ignore *regexp.Regexp // sieci wewnętrzne, których nie pokazujemy
+}
+
+var service *Service
+
+func (g *Gate) allow(host string, port int) bool {
+	if g.svc == nil {
+		return permitted(host, g.nets(), g.lan)
+	}
+	return g.svc.is(host, port) || (g.lan && permitted(host, g.nets(), true))
+}
+func (s *Service) is(host string, port int) bool {
+	return s != nil && host == s.Host && port == s.Port()
 }
 
 func (g *Gate) out(t byte, id uint32, body []byte) bool {
@@ -130,7 +153,7 @@ func (g *Gate) Frame(b []byte) {
 		}
 		host, ps, _ := strings.Cut(string(body), ":")
 		port, err := strconv.Atoi(ps)
-		if err != nil || port < 1 || port > 65535 || len(g.conns) >= maxConn || !permitted(host, g.nets(), g.lan) {
+		if err != nil || port < 1 || port > 65535 || len(g.conns) >= maxConn || !g.allow(host, port) {
 			g.mu.Unlock()
 			g.out(fClose, id, []byte("denied"))
 			return
@@ -140,7 +163,11 @@ func (g *Gate) Frame(b []byte) {
 		c.ctx, c.cancel = context.WithCancel(context.Background())
 		g.conns[id] = c
 		g.mu.Unlock()
-		go c.run(net.JoinHostPort(host, strconv.Itoa(port)))
+		var dial func(context.Context) (net.Conn, error)
+		if g.svc.is(host, port) {
+			dial = g.svc.Dial
+		}
+		go c.run(net.JoinHostPort(host, strconv.Itoa(port)), dial)
 		return
 	}
 	if b[0] == fClose {
@@ -183,9 +210,14 @@ func (g *Gate) Frame(b []byte) {
 	}
 }
 
-func (c *conn) run(addr string) {
-	d := net.Dialer{Timeout: 3 * time.Second}
-	s, err := d.DialContext(c.ctx, "tcp4", addr)
+func (c *conn) run(addr string, dial func(context.Context) (net.Conn, error)) {
+	if dial == nil {
+		dial = func(ctx context.Context) (net.Conn, error) {
+			d := net.Dialer{Timeout: 3 * time.Second}
+			return d.DialContext(ctx, "tcp4", addr)
+		}
+	}
+	s, err := dial(c.ctx)
 	if err != nil {
 		why := "error"
 		var ne net.Error

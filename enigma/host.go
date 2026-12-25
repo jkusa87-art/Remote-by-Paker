@@ -104,7 +104,7 @@ func (h *Host) onSignal(src, typ string, p json.RawMessage) {
 			h.mu.Unlock()
 			return
 		}
-		if len(h.sess) >= 3 {
+		if len(h.sess) >= maxSess() {
 			h.mu.Unlock()
 			h.sig.Send(src, "LEAVE", map[string]string{"reason": "busy"})
 			return
@@ -125,6 +125,14 @@ func (h *Host) onSignal(src, typ string, p json.RawMessage) {
 			s.Close()
 		}
 	}
+}
+
+// maxSess: telefon po zmianie sieci łączy się od nowa, zanim stare połączenie wygaśnie, więc Home Assistant ma większy zapas.
+func maxSess() int {
+	if service != nil {
+		return 10
+	}
+	return 3
 }
 
 func (h *Host) ice() []webrtc.ICEServer {

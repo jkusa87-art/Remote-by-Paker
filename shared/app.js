@@ -43,7 +43,7 @@
   }
   const signalUrl = () => cfg.signal || R.DEFAULTS.signal;
   const myOs = desktop ? (window.paker.platform ? window.paker.platform() : 'desktop') : android ? (isTv ? 'androidtv' : 'android') : 'web';
-  const OS_NAME = { win32: 'Windows', linux: 'Linux', darwin: 'macOS', android: 'Android', androidtv: 'Android TV', enigma2: 'Enigma2', web: T('przeglądarka') };
+  const OS_NAME = { win32: 'Windows', linux: 'Linux', darwin: 'macOS', android: 'Android', androidtv: 'Android TV', enigma2: 'Enigma2', homeassistant: 'Home Assistant', web: T('przeglądarka') };
   const LVL = { 1: T('Tylko podgląd'), 2: T('Sterowanie'), 3: T('Pełny dostęp') };
   const LVL_DESC = {
     1: T('Widzi ekran, ale niczego nie kliknie.'),
@@ -120,7 +120,7 @@
             <div class="seg" id="wantSeg" role="radiogroup">${[1, 2, 3].map((l) => `<button type="button" role="radio" data-l="${l}">${LVL[l]}</button>`).join('')}</div>
             <small class="muted" id="wantDesc"></small>
           </div>
-          <label class="chk" id="saveRow" hidden><input type="checkbox" id="cSave"> <span>${T('Zapamiętaj hasło na tym komputerze')}</span></label>
+          <label class="chk" id="saveRow" hidden><input type="checkbox" id="cSave"> <span>${T('Zapamiętaj hasło na tym urządzeniu')}</span></label>
           <div class="cbtns"><button class="btn pri wide" id="conBtn" type="submit">${IC.plug} ${T('Połącz')}</button>
           <button class="btn wide" id="scanQr" type="button">${IC.scan} ${T('Zeskanuj kod QR')}</button></div>
         </form>
@@ -713,15 +713,17 @@
   setWant(cfg.want || 2);
   $('#cId').addEventListener('input', (e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 9); e.target.value = R.fmtId(v); });
 
+  const canPin = () => !!(android && window.PakerAndroid.canPin && window.PakerAndroid.canPin());
   let recentOpen = false;
   function renderRecent() {
     const list = store.get('recent', []).slice().sort((x, y) => (y.fav ? 1 : 0) - (x.fav ? 1 : 0)); const ul = $('#recent');
     const shown = recentOpen ? list : list.slice(0, 3);
-    ul.innerHTML = shown.length ? shown.map((r, i) => `<li><button class="rc" data-i="${i}"><b>${r.fav ? '★ ' : ''}${esc(r.alias || r.name || R.fmtId(r.id))}</b><small>${esc(R.fmtId(r.id))}${r.os ? ' · ' + esc(OS_NAME[r.os] || r.os) : ''}</small></button><button class="ibtn sm" data-fav="${i}" title="${T('Przypnij na górze')}">${r.fav ? '★' : '☆'}</button><button class="ibtn sm" data-ren="${i}" title="${T('Zmień nazwę')}">✎</button><button class="ibtn sm" data-del="${i}" title="${T('Usuń z listy')}">${IC.x}</button></li>`).join('') : `<li class="empty muted">${T('Tu pojawią się urządzenia, z którymi się łączysz.')}</li>`;
+    ul.innerHTML = shown.length ? shown.map((r, i) => `<li><button class="rc" data-i="${i}"><b>${r.fav ? '★ ' : ''}${esc(r.alias || r.name || R.fmtId(r.id))}</b><small>${esc(R.fmtId(r.id))}${r.os ? ' · ' + esc(OS_NAME[r.os] || r.os) : ''}</small></button><button class="ibtn sm" data-fav="${i}" title="${T('Przypnij na górze')}">${r.fav ? '★' : '☆'}</button>${r.os === 'homeassistant' && canPin() ? `<button class="ibtn sm" data-pin="${i}" title="${T('Dodaj ikonę na ekran telefonu')}">${IC.home}</button>` : ''}<button class="ibtn sm" data-ren="${i}" title="${T('Zmień nazwę')}">✎</button><button class="ibtn sm" data-del="${i}" title="${T('Usuń z listy')}">${IC.x}</button></li>`).join('') : `<li class="empty muted">${T('Tu pojawią się urządzenia, z którymi się łączysz.')}</li>`;
     const more = $('#recentMore'); more.hidden = list.length <= 3; more.textContent = recentOpen ? T('Pokaż mniej') : T('Pokaż więcej');
     $$('[data-i]', ul).forEach((b) => b.onclick = () => { openRecent(shown[Number(b.dataset.i)]); });
     const save = () => store.set('recent', store.get('recent', []).map((x) => { const y = list.find((q) => q.id === x.id); return y || x; }));
     $$('[data-fav]', ul).forEach((b) => b.onclick = () => { const r = shown[Number(b.dataset.fav)]; r.fav = !r.fav; save(); renderRecent(); });
+    $$('[data-pin]', ul).forEach((b) => b.onclick = () => { const r = shown[Number(b.dataset.pin)]; window.PakerAndroid.homePin(r.id, r.alias || r.name || 'Home Assistant'); });
     $$('[data-ren]', ul).forEach((b) => b.onclick = async () => {
       const r = shown[Number(b.dataset.ren)];
       let nv = null;
@@ -901,15 +903,15 @@
     setInterval(tick, 5000); tick();
   })();
   /* zapamiętane hasło: jedno kliknięcie na liście łączy od razu */
-  const canSave = !!(desktop && window.paker.canSave && window.paker.canSave());
+  const canSave = !!((desktop && window.paker.canSave && window.paker.canSave()) || (android && window.PakerAndroid.secret));
   $('#saveRow').hidden = !canSave;
   async function openRecent(r) {
     $('#cId').value = R.fmtId(r.id); setPw(''); $('#cSave').checked = !!r.enc;
-    const pw = r.enc && canSave ? await window.paker.secret('dec', r.enc) : '';
-    if (pw) connectTo(r.id, pw, r.os === 'enigma2' ? 3 : cfg.want || 2, true); else $('#cPw').focus();
+    const pw = r.enc && canSave ? await acctSecret('dec', r.enc) : '';
+    if (pw) connectTo(r.id, pw, /^(enigma2|homeassistant)$/.test(r.os) ? 3 : cfg.want || 2, true); else $('#cPw').focus();
   }
   async function keepPassword(id, pw, keep) {
-    const enc = keep && canSave ? await window.paker.secret('enc', pw) : '';
+    const enc = keep && canSave ? await acctSecret('enc', pw) : '';
     const list = store.get('recent', []), r = list.find((x) => x.id === id); if (!r) return;
     if (enc) r.enc = enc; else delete r.enc;
     store.set('recent', list); renderRecent();
@@ -946,6 +948,7 @@
   const vid = $('#vid'), wrap = $('#vwrap');
 
   function connectTo(id, pw, want, keep) {
+    if (H && H.id !== id) homeEnd();
     if (C) C.close('local');
     const c = C = new R.Controller({ signal: signalUrl(), ice: iceServers(), target: id, password: pw, want, name: cfg.name || T('(bez nazwy)'), os: myOs });
     $('#home').hidden = true; $('#view').hidden = false; document.body.classList.add('inview');
@@ -956,10 +959,10 @@
     c.on('accepted', (m) => {
       $('#vName').textContent = (c.peerName || R.fmtId(id)); $('#vmsg').textContent = T('Uruchamianie obrazu…');
       remember(id, c.peerName, c.peerOs); if (keep !== undefined) keepPassword(id, pw, keep); toolbar(); wrap.focus();
+      if (isHa(c)) { homeStart(c, id, pw); return; }
       if (isBox(c)) { /* dekoder z wtyczką: bez obrazu, od razu lista usług */
-        const can = desktop && window.paker.lan;
-        $('#vmsg').textContent = can ? T('Dekoder połączony. Jego usługi otworzysz ikoną sieci na pasku.') : T('Dekoder połączony, ale jego usługi otworzysz tylko w programie na komputer.');
-        if (can) $('#vLan').click();
+        $('#vmsg').textContent = LAN ? T('Dekoder połączony. Jego usługi otworzysz ikoną sieci na pasku.') : T('Dekoder połączony, ale jego usługi otworzysz tylko w programie na komputer.');
+        if (LAN) $('#vLan').click();
         return;
       }
       if (m.level < want) toast(T('Druga osoba przyznała mniejszy dostęp: {l}', { l: LVL[m.level] }), 5000);
@@ -993,12 +996,14 @@
       if ($('#ncIn') && modal.close) modal.close(null);
       if (TM && TM.o.own === c) closeTerm(); lanEnd(c); C = null; vid.srcObject = null; exitFull();
       $('#view').hidden = true; $('#home').hidden = false; document.body.classList.remove('inview');
+      if (homeAgain(id, r)) return;
       if (r !== 'local') info(T('Połączenie zakończone'), REASON[r] || REASON.remote);
     });
     c.connect();
   }
 
-  const isBox = (c) => !!(c && c.caps && c.caps.kind === 'enigma');
+  const isHa = (c) => !!(c && c.caps && c.caps.kind === 'ha');
+  const isBox = (c) => isHa(c) || !!(c && c.caps && c.caps.kind === 'enigma'); /* bez obrazu ekranu: same usługi */
   function toolbar() {
     const c = C; if (!c) return;
     for (const s of ['#vRec', '#vShot', '#vFit', '#vFull']) $(s).hidden = isBox(c);
@@ -1014,7 +1019,7 @@
     $('#vPriv').hidden = !(L >= 3 && caps.privacy);
     $('#vPriv').innerHTML = c.privacy ? IC.eye : IC.eyeoff; $('#vPriv').title = c.privacy ? T('Odsłoń ekran') : T('Zasłoń ekran');
     $('#vPriv').classList.toggle('on', !!c.privacy);
-    $('#vLan').hidden = !(L >= 3 && caps.lan);
+    $('#vLan').hidden = !(L >= 3 && caps.lan) || (isHa(c) && !(LAN && c.lan && c.lan.all));
     $('#vLan').classList.toggle('on', !!(c.lan && c.lan.cl));
     $('#vTools').hidden = !(L >= 3 && (caps.programs || (caps.actions || []).length));
     $('#vChat').hidden = !L || isBox(c);
@@ -1124,29 +1129,100 @@
      Każde znalezione urządzenie dostaje na tym komputerze własny adres 127.77.x.y; ruch idzie przez połączenie pomocy. */
   const lanConns = new Map(); /* klucz gniazda w procesie głównym -> numer połączenia */
   const KIND = { enigma: T('Dekoder Enigma2'), windows: T('Komputer Windows') };
-  if (desktop && window.paker.lan) window.paker.lan.on((type, key, v) => {
+  /* na telefonie to samo robi LanLocal.kt; adresem jest wtedy 127.0.0.1 ze stałym portem */
+  const LAN = desktop ? window.paker.lan || null : android && window.PakerAndroid.lanListen ? (() => {
+    const P = window.PakerAndroid, shut = (key) => P.lanFinish(key);
+    return {
+      on(cb) { window.onPakerLan = (type, key, v) => { const m = /^(.*):(\d+)$/.exec(v); cb(type, key, type === 'data' ? R.unb64(v) : type === 'conn' ? { host: m[1], port: Number(m[2]) } : Number(v)); }; },
+      deliver: (key, u8) => P.lanDeliver(key, R.b64(u8)), ack: (key, n) => P.lanAck(key, n), close: shut, finish: shut, stopLocal: () => P.lanStop(),
+      listen: async (host, port) => { const p = P.lanListen(String(C ? C.o.target : ''), host, port); return p ? { at: '127.0.0.1', port: p } : null; },
+      run: async (kind, at, port) => { if (kind !== 'http') return false; homeShow(`http://${at}:${port}/`, C && C.lan && C.lan.title || T('Panel WWW')); return true; },
+    };
+  })() : null;
+  const lanLink = (cl, key, v) => lanConns.set(key, cl.open(v.host, v.port, { manual: true, data: (u) => LAN.deliver(key, u), ack: (n) => LAN.ack(key, n), close: () => { lanConns.delete(key); LAN.finish(key); } }));
+  if (LAN) LAN.on((type, key, v) => {
     if (backend && backend.h) for (const s of backend.h.sessions.values()) if (s.lanSrv && s.lanSrv.event(type, key, v)) return;
-    const io = window.paker.lan, cl = C && C.lan && C.lan.cl;
-    if (type === 'conn') {
-      if (!cl) { io.close(key); return; }
-      lanConns.set(key, cl.open(v.host, v.port, { manual: true, data: (u) => io.deliver(key, u), ack: (n) => io.ack(key, n), close: () => { lanConns.delete(key); io.finish(key); } }));
-      return;
-    }
+    const cl = C && C.lan && C.lan.cl;
+    if (type === 'conn') { if (cl) lanLink(cl, key, v); else if (H) homeHold(key, v); else LAN.close(key); return; }
+    const held = H && H.held.get(key);
+    if (held) { if (type === 'data') held.parts.push(v); else if (type === 'close') H.held.delete(key); return; }
     const id = lanConns.get(key); if (id === undefined || !cl) return;
     if (type === 'data') cl.write(id, v);
     else if (type === 'ack') cl.ack(id, v);
     else if (type === 'close') { lanConns.delete(key); cl.close(id); }
   });
+
+  /* ---- Home Assistant ----
+     Jedno stuknięcie otwiera go na tym urządzeniu. Gdy połączenie padnie (zmiana sieci, uśpiony telefon), program sam łączy się od nowa,
+     a zapytania strony czekają w kolejce, więc nie trzeba niczego odświeżać ani logować się drugi raz. */
+  let H = null; /* { id, pw, url, held, tries, timer } */
+  const css = (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+  function homeShow(url, title) { window.PakerAndroid.homeOpen(JSON.stringify({ url, title, close: T('Rozłącz'), reload: T('Odśwież'), bg: css('--bg'), panel: css('--panel'), text: css('--txt'), muted: css('--mut') })); }
+  const homeSay = (s) => { if (android && H && H.url) window.PakerAndroid.homeSay(s); };
+  function homeStart(c, id, pw) {
+    if (!LAN) { $('#vmsg').textContent = T('Home Assistanta otworzysz w programie na telefon z Androidem albo na komputer.'); return; }
+    if (!H) H = { id, pw, url: '', held: new Map(), tries: 0, timer: 0 };
+    keepPassword(id, pw, true);
+    c.lan = { state: 'done', devs: [], p: 0, user: 'root' }; c.send({ t: 'lan-req' });
+  }
+  async function homeReady(c) {
+    const l = c.lan, h = H, r = await LAN.listen(l.ha.host, l.ha.port).catch(() => null);
+    if (H !== h || C !== c || !h) return;
+    if (!r) { toast(T('Nie udało się otworzyć połączenia.'), 4000); return; }
+    const first = !h.url, name = c.peerName || 'Home Assistant'; h.tries = 0; h.url = `http://${r.at}:${r.port}/`;
+    for (const [key, x] of h.held) { lanLink(l.cl, key, x.v); const cid = lanConns.get(key); for (const u of x.parts) l.cl.write(cid, u); } h.held.clear();
+    const box = $('#vmsg'); box.innerHTML = `<div><p>${T('Home Assistant jest połączony.')}</p><button class="btn pri" id="haGo">${T('Otwórz Home Assistanta')}</button></div>`; box.hidden = false;
+    const open = () => { if (android) homeShow(h.url, name); else LAN.run('http', r.at, r.port, ''); };
+    $('#haGo').onclick = open; toolbar();
+    if (first) {
+      open();
+      if (canPin() && !store.get('pin-' + h.id, false)) { store.set('pin-' + h.id, true); setTimeout(() => window.PakerAndroid.homeAsk(h.id, name, T('Dodać na ekran telefonu ikonę, która od razu otwiera Home Assistanta?'), T('Dodaj'), T('Nie teraz')), 1200); }
+    } else if (android) window.PakerAndroid.homeBack();
+  }
+  function homeHold(key, v) {
+    if (H.held.size > 60) { const k = H.held.keys().next().value; H.held.delete(k); LAN.close(k); }
+    const h = H; h.held.set(key, { v, parts: [] });
+    setTimeout(() => { if (h.held.delete(key)) LAN.close(key); }, 45000);
+    if (!C && !h.timer) homeRetry(0);
+  }
+  function homeRetry(ms) { const h = H; if (!h) return; clearTimeout(h.timer); h.timer = setTimeout(() => { h.timer = 0; if (H === h && !C) connectTo(h.id, h.pw, 3); }, ms); }
+  /* true: połączenie Home Assistanta zostanie wznowione samo */
+  function homeAgain(id, why) {
+    if (!H || H.id !== id) return false;
+    if (['local', 'badpw', 'locked', 'denied'].includes(why) || (!H.url && !H.tries)) { homeEnd(); return false; }
+    H.tries++; homeSay(H.tries > 2 ? REASON[why] || REASON.net : T('Łączę ponownie…'));
+    if (!H.paused) homeRetry([400, 1500, 4000, 8000, 15000][Math.min(H.tries - 1, 4)]);
+    return true;
+  }
+  function homeEnd() { const h = H; if (!h) return; H = null; clearTimeout(h.timer); for (const k of h.held.keys()) LAN.close(k); if (LAN) LAN.stopLocal(); if (android) window.PakerAndroid.homeClose(); }
+  /* zdarzenia z Androida: przyciski na pasku okna, uśpienie i powrót, zmiana sieci */
+  window.onPakerHome = async (e) => {
+    if (e === 'close') { if (H) { if (C) C.close('local'); homeEnd(); } else window.PakerAndroid.homeClose(); return; }
+    if (!H) return; const h = H;
+    if (e === 'pause') { h.paused = Date.now(); clearTimeout(h.timer); h.timer = 0; return; }
+    if (e === 'retry' || e === 'resume') {
+      const slept = h.paused ? Date.now() - h.paused : 0; h.paused = 0;
+      if (!C) { h.tries = Math.min(h.tries, 1); homeSay(T('Łączę ponownie…')); homeRetry(0); return; }
+      const cl = C.lan && C.lan.cl, c = C; if (!cl || (e === 'resume' && slept < 15000)) return;
+      const ok = await Promise.race([cl.probe(c.lan.ha.host, c.lan.ha.port), new Promise((res) => setTimeout(res, 4000, 'timeout'))]);
+      if (ok === 'timeout' && C === c) c.close('net');
+    } else if (e === 'net' && C) C.close('net');
+  };
+  window.PakerOpenHome = (id) => {
+    if (H && H.id === id) { window.onPakerHome('resume'); return; }
+    const x = store.get('recent', []).find((q) => q.id === id);
+    if (x) openRecent(x); else { $('#cId').value = R.fmtId(id); $('#cPw').focus(); }
+  };
   function lanEnd(c) {
     if (!c.lan) return;
     if (c.lan.cl) { const cl = c.lan.cl; c.lan.cl = null; try { cl.dc.close(); } catch (e) { /* nic */ } cl.destroy(); }
-    lanConns.clear(); if (desktop) window.paker.lan.stopLocal();
+    lanConns.clear(); if (LAN && !H) { LAN.stopLocal(); if (android) window.PakerAndroid.homeClose(); }
     if (c.lan.open && modal.close) modal.close(null);
     c.lan = null;
   }
   $('#vLan').onclick = () => {
     if (!C) return;
-    if (!desktop || !window.paker.lan) { toast(T('Dostęp do urządzeń w sieci działa w programie na komputer.'), 5000); return; }
+    if (!LAN) { toast(T('Dostęp do urządzeń w sieci działa w programie na komputer.'), 5000); return; }
     if (!C.lan) { C.lan = { state: 'wait', devs: [], p: 0, user: 'root' }; C.send({ t: 'lan-req' }); }
     lanShow(C);
   };
@@ -1160,13 +1236,14 @@
     l.self = !!m.self; l.all = !m.self || !!m.all;
     l.nets = (Array.isArray(m.nets) ? m.nets : []).filter((n) => n && N.isPrivate(n.ip) && n.prefix >= 8 && n.prefix <= 30).slice(0, 3);
     const dc = c.pc.createDataChannel('lan', { ordered: true });
-    dc.onopen = () => { if (c.lan !== l) return; l.cl = new N.Client(dc); toolbar(); lanScan(c); };
+    if (m.ha && N.isPrivate(m.ha.host) && m.ha.port > 0 && m.ha.port < 65536) l.ha = { host: m.ha.host, port: m.ha.port | 0 };
+    dc.onopen = () => { if (c.lan !== l) return; l.cl = new N.Client(dc); toolbar(); if (l.ha) homeReady(c); else lanScan(c); };
     dc.addEventListener('close', () => { if (c.lan === l) { lanEnd(c); toolbar(); } });
   }
   async function lanScan(c) {
     const l = c.lan; if (!l || !l.cl || l.state === 'scan') return;
     l.state = 'scan'; l.p = 0; lanDraw(c);
-    if (l.self) for (const n of l.nets) { const d = await l.cl.inspect(n.ip); if (d.ports.length) { d.kind = 'enigma'; d.name = d.name || c.peerName; lanPut(l, d); lanDraw(c); break; } }
+    if (l.self) for (const n of l.nets) { const d = await l.cl.inspect(n.ip); if (d.ports.length) { if (!l.ha) d.kind = 'enigma'; d.name = d.name || c.peerName; lanPut(l, d); lanDraw(c); break; } }
     if (l.all) await l.cl.scan(l.nets, (p) => { l.p = p; const b = $('#lanP'); if (b) b.value = p; }, (d) => { lanPut(l, d); lanDraw(c); });
     if (c.lan === l) { l.state = 'done'; lanDraw(c); }
   }
@@ -1194,24 +1271,27 @@
     top.innerHTML = l.state === 'wait' ? `<p class="muted">${T('Czekam na zgodę drugiej osoby…')}</p>` : l.state === 'scan' ? `<p class="muted">${T('Szukam urządzeń w sieci…')}</p><progress id="lanP" max="1" value="${l.p}"></progress>`
       : `<p class="muted">${l.devs.length ? T('Kliknij, aby otworzyć na swoim komputerze. Adresy działają do końca połączenia.') : T('Nie znaleziono urządzeń. Możesz wpisać adres ręcznie.')}</p>`;
     $('#lanAgain').disabled = l.state !== 'done';
-    const win = window.paker.platform() === 'win32';
+    const win = desktop && window.paker.platform() === 'win32';
     ul.innerHTML = l.devs.map((d, i) => {
       const has = (p) => d.ports.includes(p), b = [], add = (k, p, t) => b.push(`<button class="btn sm" data-i="${i}" data-k="${k}" data-p="${p}">${t}</button>`);
       const web = [80, 8080, 5000].find(has), tls = [443, 8443].find(has);
-      if (web) add('http', web, T('Panel WWW')); else if (tls) add('https', tls, T('Panel WWW'));
+      if (web) add('http', web, T('Panel WWW')); else if (tls && desktop) add('https', tls, T('Panel WWW'));
+      if (android && !b.length) b.push(`<small class="muted">${T('tylko na komputerze')}</small>`);
+      if (desktop) {
       if (has(22)) add('ssh', 22, T('Terminal'));
       if (has(21)) add('ftp', 21, 'FTP');
       if (has(3389)) add('rdp', 3389, T('Pulpit zdalny'));
       if (has(23)) add('telnet', 23, has(22) ? 'Telnet' : T('Terminal'));
       if (has(5900)) add('addr', 5900, 'VNC');
+      }
       return `<li><div><b>${esc(d.name || KIND[d.kind] || T('Urządzenie'))}</b><small>${esc(d.ip)}${d.kind && d.name ? ' · ' + KIND[d.kind] : ''}</small></div><span class="lanb">${b.join('')}</span></li>`;
     }).join('');
     $$('[data-k]', ul).forEach((el) => { el.onclick = () => lanOpen(c, l.devs[Number(el.dataset.i)], el.dataset.k, Number(el.dataset.p), win); });
   }
   async function lanOpen(c, d, kind, port, win) {
-    const io = window.paker.lan;
+    const io = LAN; c.lan.title = d.name || d.ip;
     /* wszystkie porty urządzenia naraz – panel dekodera odsyła np. do podglądu kanału na 8001 */
-    for (const p of new Set(d.ports.concat(d.kind === 'enigma' ? [8001, 8002] : []))) if (p !== port) await io.listen(d.ip, p);
+    if (desktop) for (const p of new Set(d.ports.concat(d.kind === 'enigma' ? [8001, 8002] : []))) if (p !== port) await io.listen(d.ip, p);
     const r = await io.listen(d.ip, port);
     if (!r) { toast(T('Nie udało się otworzyć połączenia.'), 4000); return; }
     const user = c.lan && c.lan.user || 'root';

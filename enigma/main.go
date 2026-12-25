@@ -100,6 +100,9 @@ func (s *Status) write(state string, peers []string) {
 	}
 }
 
+// start – dodatek wersji dla Home Assistanta (homeassistant.go); na dekoderze pusty.
+var start func(cfgPath string, st *Status) <-chan struct{}
+
 func fmtID(id string) string { return id[:3] + " " + id[3:6] + " " + id[6:] }
 
 func main() {
@@ -125,6 +128,10 @@ func main() {
 	st := &Status{path: *stPath}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
+	var wake <-chan struct{}
+	if start != nil {
+		wake = start(*cfgPath, st)
+	}
 	tick := time.NewTicker(2 * time.Second)
 	var cur Config
 	var host *Host
@@ -152,6 +159,7 @@ func main() {
 		}
 		select {
 		case <-tick.C:
+		case <-wake:
 		case <-stop:
 			if host != nil {
 				host.Stop()

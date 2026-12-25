@@ -1,0 +1,5 @@
+configuration:
+  signal_server: { name: Własny serwer łączący, description: "Opcjonalnie. MQTT przez WebSocket, np. wss://…" }
+  turn_url: { name: Serwer TURN, description: "Opcjonalnie. Pomaga, gdy bezpośrednie połączenie się nie udaje." }
+  turn_user: { name: Użytkownik TURN }
+  turn_password: { name: Hasło TURN }

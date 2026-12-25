@@ -1,0 +1,22 @@
+name: Remote Help by Paker
+version: "1.8.0"
+slug: paker_remote
+description: Home Assistant on your phone, also away from home / Home Assistant w telefonie, także poza domem
+url: https://pakersoft.com/?app=remote
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+host_network: true
+hassio_api: true
+ingress: true
+ingress_port: 0
+panel_icon: mdi:cellphone-link
+panel_title: Paker Remote
+options: {}
+schema:
+  signal_server: str?
+  turn_url: str?
+  turn_user: str?
+  turn_password: password?
