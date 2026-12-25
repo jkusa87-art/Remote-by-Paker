@@ -81,4 +81,5 @@ jobs:
       - if: always()
         run: |
           tail -20 dodatek.log; docker logs ha 2>&1 | tail -15
+          which convert >/dev/null || sudo apt-get install -y -q imagemagick >/dev/null 2>&1
           cd shots && for f in *.png; do convert "$f" -resize 40% -quality 70 "${f%.png}.jpg" || true; done; for f in *.jpg; do echo "@@$f"; base64 -w0 "$f"; echo; done

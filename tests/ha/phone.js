@@ -24,7 +24,7 @@ const DEEP = `const all=(r,a=[])=>{for(const e of r.querySelectorAll('*')){a.pus
   await until('program', APP, `!!window.PakerRemoteApp`); await ev(APP, `document.querySelector('#introGo')?.click()`);
   await ev(APP, `PakerOpenLink('https://jkusa87-art.github.io/Remote-by-Paker/#id=${cfg.id}&pw=${cfg.password}')`);
   await until('połączenie z domem', APP, `!!(PakerRemoteApp.ctl&&PakerRemoteApp.ctl.lan&&PakerRemoteApp.ctl.lan.cl)`);
-  await until('strona logowania', HA, `${DEEP}all(document).filter(e=>e.tagName==='INPUT').length>=2`);
+  await until('strona logowania', HA, `(()=>{${DEEP}return all(document).filter(e=>e.tagName==='INPUT').length>=2})()`);
   await wait(2500); shot('1-logowanie');
   try { sh('adb shell input keyevent 4'); } catch (e) { /* okno z pytaniem o ikonę */ } await wait(800);
   sh(`adb shell am start -W -n ${PKG}/.MainActivity`); await wait(800);
