@@ -236,6 +236,7 @@
     if (page < 0) page = solid(bar); /* IPTV: pod przezroczystą stroną jest film */
     if (page < 0) return;
     function tell(a, b, c, e, f) { var k = [a, b, c, e, f].join(); if (k !== edgeWas) { edgeWas = k; A.look(a, b, c, e, f); } }
+    if (window.PakerEdgeOver) { tell.apply(null, window.PakerEdgeOver); return; } /* okno Androida nad stroną (Pomoc Zdalna: Home Assistant) */
     if (document.fullscreenElement || document.documentElement.classList.contains('fsmode')) { tell(0, 0, 0, -1, 0); return; }
     /* pełnoekranowa zasłona, na przykład wybór języka przy pierwszym uruchomieniu */
     for (var o = document.elementFromPoint(3, innerHeight / 2); o && o !== document.body && o !== document.documentElement; o = o.parentElement) {
@@ -249,6 +250,7 @@
   }
   function opaque(el) { var n = (getComputedStyle(el).backgroundColor.match(/[\d.]+/g) || []).map(Number); return n.length === 3 || n[3] > .9 || /gradient/.test(getComputedStyle(el).backgroundImage); }
   if (window.PakerEdge) { document.addEventListener('click', function () { setTimeout(edge, 350); }, true); setInterval(edge, 2000); }
+  window.PakerEdgeNow = function () { edge(); };
   var edgeT; function edgeSoon() { if (window.PakerEdge) { clearTimeout(edgeT); edgeT = setTimeout(edge, 60); } }
   function update() { render(); feedback(); fit(); tagline(); nameFit(); edgeSoon(); }
   update();

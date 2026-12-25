@@ -29,11 +29,18 @@ jobs:
           (cd enigma && go vet . && go test .)
           enigma/build.sh "$V"
           cp enigma/dist/paker-remote.ipk Remote-Enigma2.ipk
+          enigma/build-ha.sh "$V"
+          cp enigma/dist/Remote-HomeAssistant-* .
       - uses: actions/upload-artifact@v4
         with:
           name: ready-5
           if-no-files-found: error
           path: Remote-Enigma2.ipk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ready-6
+          if-no-files-found: error
+          path: Remote-HomeAssistant-*
   android:
     runs-on: ubuntu-latest
     steps:
@@ -237,7 +244,7 @@ jobs:
           tag="${REQUESTED:-${GITHUB_REF_NAME#wydaj-}}"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           v="${tag#v}"
-          for f in Remote-Windows.exe Remote-Android.apk Remote-Linux.AppImage Remote-macOS-AppleSilicon.dmg Remote-macOS-Intel.dmg Remote-Setup-$v.exe Remote-Enigma2.ipk; do test -s "$f"; done
+          for f in Remote-Windows.exe Remote-Android.apk Remote-Linux.AppImage Remote-macOS-AppleSilicon.dmg Remote-macOS-Intel.dmg Remote-Setup-$v.exe Remote-Enigma2.ipk Remote-HomeAssistant-amd64 Remote-HomeAssistant-aarch64; do test -s "$f"; done
           prev=$(gh release view --json tagName --jq .tagName)
           [[ "$prev" != "$tag" && "$(printf '%s\n' "$prev" "$tag" | sort -V | tail -1)" == "$tag" ]]
           apk=Remote-Android.apk
@@ -259,3 +266,20 @@ jobs:
           gh release download "$tag" -D ../verify
           (cd ../verify && sha256sum -c SHA256SUMS.txt)
           gh release edit "$tag" --draft=false --latest
+      - uses: actions/checkout@v4
+        with: { ref: main, path: kod, fetch-depth: 0 }
+      # Home Assistant czyta wersję dodatku z gałęzi main, więc zmienia się dopiero, gdy pliki są już do pobrania.
+      - name: Wersja dodatku do Home Assistanta
+        run: |
+          set -euo pipefail
+          tag="${REQUESTED:-${GITHUB_REF_NAME#wydaj-}}"; v="${tag#v}"; cd kod
+          old=$(sed -n 's/^version: "\(.*\)"/\1/p' homeassistant/config.yaml)
+          if grep -q '^ARG SUM_amd64=[0-9a-f]\{64\}$' homeassistant/Dockerfile && git rev-parse -q --verify "refs/tags/v$old" >/dev/null \
+            && git diff --quiet "v$old" HEAD -- enigma homeassistant ':!homeassistant/config.yaml' ':!homeassistant/Dockerfile' ':!enigma/plugin'; then echo "Dodatek bez zmian ($old)"; exit 0; fi
+          for a in amd64 aarch64; do
+            s=$(sha256sum "../out/Remote-HomeAssistant-$a" | cut -d' ' -f1)
+            sed -i "s/^ARG SUM_$a=.*/ARG SUM_$a=$s/" homeassistant/Dockerfile
+          done
+          sed -i "s/^version: .*/version: \"$v\"/" homeassistant/config.yaml
+          git -c user.name=PakerSoft.com -c user.email=PakerSoft@gmail.com commit -qam "Dodatek do Home Assistanta $v"
+          for i in 1 2 3; do git push origin HEAD:main && break; git pull --rebase origin main; done

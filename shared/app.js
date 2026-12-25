@@ -1157,7 +1157,13 @@
      a zapytania strony czekają w kolejce, więc nie trzeba niczego odświeżać ani logować się drugi raz. */
   let H = null; /* { id, pw, url, held, tries, timer } */
   const css = (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
-  function homeShow(url, title) { window.PakerAndroid.homeOpen(JSON.stringify({ url, title, close: T('Rozłącz'), reload: T('Odśwież'), bg: css('--bg'), panel: css('--panel'), text: css('--txt'), muted: css('--mut') })); }
+  /* paski Androida dookoła okna w kolorze programu; null: znów kolory tej strony */
+  function homeEdge(on) {
+    const n = (k) => parseInt(css(k).replace('#', ''), 16), p = n('--panel'), b = n('--bg');
+    window.PakerEdgeOver = on && !isNaN(p) && !isNaN(b) ? [p, 44 * (window.devicePixelRatio || 1), b, -1, b] : null; if (window.PakerEdgeNow) window.PakerEdgeNow();
+  }
+  function homeHide() { homeEdge(false); window.PakerAndroid.homeClose(); }
+  function homeShow(url, title) { homeEdge(true); window.PakerAndroid.homeOpen(JSON.stringify({ url, title, close: T('Rozłącz'), reload: T('Odśwież'), bg: css('--bg'), panel: css('--panel'), text: css('--txt'), muted: css('--mut') })); }
   const homeSay = (s) => { if (android && H && H.url) window.PakerAndroid.homeSay(s); };
   function homeStart(c, id, pw) {
     if (!LAN) { $('#vmsg').textContent = T('Home Assistanta otworzysz w programie na telefon z Androidem albo na komputer.'); return; }
@@ -1194,10 +1200,10 @@
     if (!H.paused) homeRetry([400, 1500, 4000, 8000, 15000][Math.min(H.tries - 1, 4)]);
     return true;
   }
-  function homeEnd() { const h = H; if (!h) return; H = null; clearTimeout(h.timer); for (const k of h.held.keys()) LAN.close(k); if (LAN) LAN.stopLocal(); if (android) window.PakerAndroid.homeClose(); }
+  function homeEnd() { const h = H; if (!h) return; H = null; clearTimeout(h.timer); for (const k of h.held.keys()) LAN.close(k); if (LAN) LAN.stopLocal(); if (android) homeHide(); }
   /* zdarzenia z Androida: przyciski na pasku okna, uśpienie i powrót, zmiana sieci */
   window.onPakerHome = async (e) => {
-    if (e === 'close') { if (H) { if (C) C.close('local'); homeEnd(); } else window.PakerAndroid.homeClose(); return; }
+    if (e === 'close') { if (H) { if (C) C.close('local'); homeEnd(); } else homeHide(); return; }
     if (!H) return; const h = H;
     if (e === 'pause') { h.paused = Date.now(); clearTimeout(h.timer); h.timer = 0; return; }
     if (e === 'retry' || e === 'resume') {
@@ -1216,7 +1222,7 @@
   function lanEnd(c) {
     if (!c.lan) return;
     if (c.lan.cl) { const cl = c.lan.cl; c.lan.cl = null; try { cl.dc.close(); } catch (e) { /* nic */ } cl.destroy(); }
-    lanConns.clear(); if (LAN && !H) { LAN.stopLocal(); if (android) window.PakerAndroid.homeClose(); }
+    lanConns.clear(); if (LAN && !H) { LAN.stopLocal(); if (android) homeHide(); }
     if (c.lan.open && modal.close) modal.close(null);
     c.lan = null;
   }
@@ -1233,7 +1239,7 @@
       lanEnd(c); toolbar(); toast(why, 6000); return;
     }
     if (l.cl) return;
-    l.self = !!m.self; l.all = !m.self || !!m.all;
+    l.self = !!m.self; l.all = m.ha ? !!m.all : !m.self || !!m.all;
     l.nets = (Array.isArray(m.nets) ? m.nets : []).filter((n) => n && N.isPrivate(n.ip) && n.prefix >= 8 && n.prefix <= 30).slice(0, 3);
     const dc = c.pc.createDataChannel('lan', { ordered: true });
     if (m.ha && N.isPrivate(m.ha.host) && m.ha.port > 0 && m.ha.port < 65536) l.ha = { host: m.ha.host, port: m.ha.port | 0 };
