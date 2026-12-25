@@ -224,3 +224,7 @@ body.inview #paker-bar,body.interm #paker-bar{display:none!important}
 #mine li .dot{margin-left:4px}
 .qrsm{display:flex;justify-content:center;margin:8px 0}.qrsm canvas{border-radius:8px;max-width:190px;height:auto}
 .dlg h3~h3{margin-top:14px;font-size:15px}
+.dlg:has(.guide){width:min(960px,100%);height:min(680px,calc(100vh - 24px));display:flex;flex-direction:column;padding:10px 12px}
+.ghead{display:flex;align-items:center;justify-content:space-between}.ghead h3{margin:0}
+.guide{flex:1;min-height:0;width:100%;border:0;border-radius:10px;margin-top:6px}
+#howTo{flex:none}
