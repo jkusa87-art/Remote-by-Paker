@@ -8,6 +8,7 @@
   <a href="https://github.com/jkusa87-art/Remote-by-Paker/releases"><img src="https://img.shields.io/github/downloads/jkusa87-art/Remote-by-Paker/total?label=pobrania&style=for-the-badge" alt="Liczba pobrań"></a>
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/licencja-GPL%20v3-green?style=for-the-badge" alt="GPL v3"></a>
   <img src="https://img.shields.io/badge/działa%20na-Windows%20%7C%20Android%20%7C%20Linux%20%7C%20macOS-blue?style=for-the-badge" alt="Windows | Android | Linux | macOS">
+  <a href="https://pakersoft.com/pomoc/?app=remote&lang=pl"><img src="https://img.shields.io/badge/instrukcja-jak%20to%20działa-7c3aed?style=for-the-badge" alt="Instrukcja: jak to działa"></a>
   <a href="https://pakersoft.com/?app=remote"><img src="https://img.shields.io/badge/strona-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
 </p>
 
@@ -15,7 +16,7 @@
 
 **Połącz się i pomóż – albo poproś o pomoc.**
 
-Pomoc na odległość między komputerami, telefonami i telewizorami z Androidem. ID i hasło jednorazowe albo kod QR, zgoda drugiej osoby i trzy poziomy dostępu. Czat, pliki, rozmowy głosowe i wideo. Ochrona przed oszustwami: przy stronach banków i płatności pomocnik traci obraz i sterowanie.
+Pomoc na odległość między komputerami, telefonami i telewizorami z Androidem. ID i hasło jednorazowe albo kod QR, zgoda drugiej osoby i trzy poziomy dostępu. Czat, pliki, rozmowy głosowe i wideo. Ochrona przed oszustwami: przy stronach banków i płatności pomocnik traci obraz i sterowanie. Wysyła pliki z telefonu na komputer i odwrotnie: „Udostępnij” albo przeciągnięcie na okno, bez chmury.
 
 ## 📥 Pobierz
 
@@ -34,6 +35,15 @@ Windows może pokazać ostrzeżenie SmartScreen, bo pliki nie mają płatnego po
 Bez instalowania: **[otwórz w przeglądarce](https://pakersoft.com/Remote-by-Paker/)**.
 
 Wszystkie programy zainstalujesz i zaktualizujesz jednym kliknięciem w **[Menedżerze Paker](https://github.com/jkusa87-art/Paker-Menedzer)**.
+
+## 🎬 Jak to działa
+
+Krótkie animowane instrukcje krok po kroku, do obejrzenia albo przeczytania: **[zobacz wszystkie](https://pakersoft.com/pomoc/?app=remote&lang=pl)**.
+
+- [Pomóż komuś](https://pakersoft.com/pomoc/?app=remote&lang=pl&g=0)
+- [Stały dostęp do swoich komputerów](https://pakersoft.com/pomoc/?app=remote&lang=pl&g=1)
+- [Dekoder i router na odległość](https://pakersoft.com/pomoc/?app=remote&lang=pl&g=2)
+- [Nie daj się oszukać](https://pakersoft.com/pomoc/?app=remote&lang=pl&g=3)
 
 ## 💬 Uwagi i pomysły
 

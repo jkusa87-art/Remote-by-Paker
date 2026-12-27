@@ -8,6 +8,7 @@
   <a href="https://github.com/jkusa87-art/Remote-by-Paker/releases"><img src="https://img.shields.io/github/downloads/jkusa87-art/Remote-by-Paker/total?label=downloads&style=for-the-badge" alt="Downloads"></a>
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-GPL%20v3-green?style=for-the-badge" alt="GPL v3"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android%20%7C%20Linux%20%7C%20macOS-blue?style=for-the-badge" alt="Windows | Android | Linux | macOS">
+  <a href="https://pakersoft.com/pomoc/?app=remote&lang=en"><img src="https://img.shields.io/badge/guide-how%20it%20works-7c3aed?style=for-the-badge" alt="Guide: how it works"></a>
   <a href="https://pakersoft.com/?app=remote"><img src="https://img.shields.io/badge/website-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
 </p>
 
@@ -15,7 +16,7 @@
 
 **Connect and help – or ask for help.**
 
-Remote help between computers, phones and Android TVs. ID and one-time password or a QR code, the other person’s consent and three access levels. Chat, files, voice and video calls. Scam protection: on banking and payment sites the helper loses picture and control.
+Remote help between computers, phones and Android TVs. ID and one-time password or a QR code, the other person’s consent and three access levels. Chat, files, voice and video calls. Scam protection: on banking and payment sites the helper loses picture and control. Sends files from phone to computer and back: Share or drag onto the window, no cloud.
 
 ## 📥 Download
 
@@ -34,6 +35,15 @@ Windows may show a SmartScreen warning because the files have no paid digital si
 No installation: **[open in the browser](https://pakersoft.com/Remote-by-Paker/)**.
 
 Install and update every program with one click in **[Paker App Manager](https://github.com/jkusa87-art/Paker-Menedzer)**.
+
+## 🎬 How it works
+
+Short animated step-by-step guides to watch or read: **[see them all](https://pakersoft.com/pomoc/?app=remote&lang=en)**.
+
+- [Help someone](https://pakersoft.com/pomoc/?app=remote&lang=en&g=0)
+- [Permanent access to your computers](https://pakersoft.com/pomoc/?app=remote&lang=en&g=1)
+- [Receiver and router remotely](https://pakersoft.com/pomoc/?app=remote&lang=en&g=2)
+- [Don’t get scammed](https://pakersoft.com/pomoc/?app=remote&lang=en&g=3)
 
 ## 💬 Feedback and ideas
 
