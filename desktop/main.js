@@ -220,7 +220,7 @@ const oldList = (t) => String(t || '').split(/\s+/).filter((l) => l.includes('|'
 let progCache = [];
 async function programs() {
   if (!isWin) return [];
-  const out = await PS(`[Console]::OutputEncoding=[Text.Encoding]::UTF8; $k='HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'; Get-ItemProperty $k -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -and $_.UninstallString -and -not $_.SystemComponent -and -not $_.ParentKeyName } | Select-Object DisplayName,DisplayVersion,Publisher,UninstallString,PSPath | ` + (OLD ? OLD_LIST : 'ConvertTo-Json -Compress'));
+  const out = await PS(`[Console]::OutputEncoding=[Text.Encoding]::UTF8; $k='HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'; Get-ItemProperty $k -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -and $_.UninstallString -and -not $_.SystemComponent -and -not $_.ParentKeyName } | Select-Object DisplayName,DisplayVersion,Publisher,UninstallString,PSPath | ` + (OLD ? OLD_LIST : 'ConvertTo-Json -Compress') + '; exit 0');
   let list = []; try { list = OLD ? oldList(out) : JSON.parse(out || '[]'); } catch { list = []; }
   if (!Array.isArray(list)) list = [list];
   const seen = new Set();
