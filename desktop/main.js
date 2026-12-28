@@ -3,6 +3,7 @@
    wstrzykiwanie myszy i klawiatury (Windows: PakerInput.exe, Linux: xdotool), zasłonięcie ekranu,
    pasek sesji, listę programów, akcje systemowe i zapis plików. */
 const { Notification, dialog, app, nativeTheme, nativeImage, BrowserWindow, ipcMain, Menu, shell, desktopCapturer, screen, clipboard, session, globalShortcut, safeStorage, Tray, powerSaveBlocker, net } = require('electron');
+require('./menu-pol.js'); // Wklej pod prawym przyciskiem
 const path = require('path');
 const saveDir = require('./paker-folder')('Pomoc Zdalna', 'Remote Help'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
 const fs = require('fs');
