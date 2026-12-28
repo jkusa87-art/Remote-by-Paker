@@ -34,7 +34,7 @@ contextBridge.exposeInMainWorld('paker', {
     close: (id) => ipcRenderer.send('term', 'close', id),
     on: (cb) => ipcRenderer.on('term', (e, id, type, a, b) => cb(id, type, a, b)),
   },
-  files: Object.assign({ dropped: (list) => ipcRenderer.invoke('files', 'add', Array.from(list || []).map((f) => webUtils.getPathForFile(f)).filter(Boolean)) },
+  files: Object.assign({ dropped: (list) => ipcRenderer.invoke('files', 'add', Array.from(list || []).map((f) => (webUtils ? webUtils.getPathForFile(f) : f.path)).filter(Boolean)) },
     Object.fromEntries(['pick', 'size', 'read', 'drop', 'inOpen', 'inWrite', 'inEnd', 'show', 'dir', 'note'].map((op) => [op, (...a) => ipcRenderer.invoke('files', op, ...a)]))),
   lan: {
     nets: () => sync('lanNets'),

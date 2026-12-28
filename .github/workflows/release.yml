@@ -169,6 +169,74 @@ jobs:
           path: |
             Remote-Windows.exe
             Remote-Setup-*.exe
+  # Osobne wydanie 32-bitowe dla starszych Windows (7, 8.1 i nowsze). Wersja testowa: maszyny z Windows 7 tu nie ma.
+  windows7:
+    runs-on: windows-latest
+    needs: enigma
+    steps:
+      - name: Znacznik wydania
+        shell: bash
+        run: |
+          T="${{ inputs.tag || github.ref_name }}"; T="${T#wydaj-}"
+          echo "TAG=$T" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: ready-5, path: enigma/dist }
+      - name: Wtyczka na dekoder w paczce programu
+        shell: bash
+        run: mv enigma/dist/Remote-Enigma2.ipk enigma/dist/paker-remote.ipk
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Wersja z tagu wydania
+        shell: bash
+        working-directory: desktop
+        run: |
+          V="${TAG#v}"
+          case "$V" in [0-9]*) npm version "$V" --no-git-tag-version --allow-same-version ;; esac
+      - name: Pomocnik wejścia (PakerInput.exe)
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework\v3.5\csc.exe"; if (-not (Test-Path $csc)) { $csc = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" }
+          Write-Host "Kompilator: $csc"
+          & $csc /nologo /optimize /platform:x86 /target:exe /out:desktop\helper\PakerInput.exe desktop\helper\PakerInput.cs
+          if ($LASTEXITCODE -ne 0) { throw "csc failed" }
+      - name: Program 32-bitowy (Electron 22)
+        working-directory: desktop
+        run: |
+          npm install
+          node sync.js
+          npx electron-builder --win dir --ia32 -c win7.cjs --publish never
+      - name: Pliki 32-bitowe, zgodne z Windows 7
+        run: node tests/win7-pliki.cjs desktop/dist-win7/win-ia32-unpacked
+      - name: Start na 32-bitowym Electronie 22
+        shell: pwsh
+        env:
+          npm_config_arch: ia32
+        run: |
+          New-Item -ItemType Directory -Force e22 | Out-Null
+          Push-Location e22; npm init -y | Out-Null; npm install --no-audit --no-fund electron@22.3.27; Pop-Location
+          & (Resolve-Path e22/node_modules/electron/dist/electron.exe) tests/win7-start.cjs desktop/main.js | Out-String -Stream
+          if ($LASTEXITCODE -ne 0) { throw 'start' }
+          & (Resolve-Path e22/node_modules/electron/dist/electron.exe) tests/win7-starsze.cjs desktop/starsze.js | Out-String -Stream
+          if ($LASTEXITCODE -ne 0) { throw 'starsze' }
+          node tests/win7-lista.cjs; if ($LASTEXITCODE -ne 0) { throw 'lista programów' }
+      - name: Instalator (NSIS)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          $v = node -p "require('./desktop/package.json').version"
+          Push-Location desktop\installer
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$v /DLEGACY /DSRCDIR=..\dist-win7\win-ia32-unpacked remote.nsi
+          if ($LASTEXITCODE -ne 0) { throw 'makensis failed' }
+          Pop-Location
+          Copy-Item desktop\installer\Remote-Windows7.exe .
+      - name: Instalacja na wydaniu 64-bitowym, uruchomienie i odinstalowanie
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tests/win7-instalacja.ps1 -Setup Remote-Windows7.exe -Regular Remote-Windows.exe -Key PakerRemote -Exe 'Remote Help by Paker.exe' -Folder 'Remote Help by Paker' -Version (node -p "require('./desktop/package.json').version")
+      - uses: actions/upload-artifact@v4
+        with: { name: ready-7, path: Remote-Windows7.exe, if-no-files-found: error }
   desktop-mac:
     runs-on: macos-latest
     needs: enigma
@@ -210,11 +278,11 @@ jobs:
 
   publish-complete:
     runs-on: ubuntu-latest
-    needs: [enigma, android, desktop-linux, desktop-windows, desktop-mac]
+    needs: [enigma, android, desktop-linux, desktop-windows, desktop-mac, windows7]
     # Gdy GitHub nie przydzieli komputera Mac (zadanie anulowane), wydanie nie czeka: dla macOS zostają pliki z poprzedniej wersji.
     if: >-
       always() && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'wydaj-v')) &&
-      needs.enigma.result == 'success' && needs.android.result == 'success' && needs.desktop-linux.result == 'success' && needs.desktop-windows.result == 'success' &&
+      needs.enigma.result == 'success' && needs.android.result == 'success' && needs.desktop-linux.result == 'success' && needs.desktop-windows.result == 'success' && needs.windows7.result == 'success' &&
       needs.desktop-mac.result != 'skipped'
     env:
       GH_TOKEN: ${{ github.token }}
@@ -244,7 +312,7 @@ jobs:
           tag="${REQUESTED:-${GITHUB_REF_NAME#wydaj-}}"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           v="${tag#v}"
-          for f in Remote-Windows.exe Remote-Android.apk Remote-Linux.AppImage Remote-macOS-AppleSilicon.dmg Remote-macOS-Intel.dmg Remote-Setup-$v.exe Remote-Enigma2.ipk Remote-HomeAssistant-amd64 Remote-HomeAssistant-aarch64; do test -s "$f"; done
+          for f in Remote-Windows.exe Remote-Windows7.exe Remote-Android.apk Remote-Linux.AppImage Remote-macOS-AppleSilicon.dmg Remote-macOS-Intel.dmg Remote-Setup-$v.exe Remote-Enigma2.ipk Remote-HomeAssistant-amd64 Remote-HomeAssistant-aarch64; do test -s "$f"; done
           prev=$(gh release view --json tagName --jq .tagName)
           [[ "$prev" != "$tag" && "$(printf '%s\n' "$prev" "$tag" | sort -V | tail -1)" == "$tag" ]]
           apk=Remote-Android.apk
@@ -261,8 +329,9 @@ jobs:
           [[ "$(field 6 "$apk")" == "$v" ]]
           mv "$apk.cert" "$apk.info" ../previous/
 
+          curl -sSfL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/RELEASE.md" -o ../RELEASE.md
           sha256sum * > ../SHA256SUMS.txt
-          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Remote $v" --generate-notes * ../SHA256SUMS.txt
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Remote $v" --notes-file ../RELEASE.md --generate-notes * ../SHA256SUMS.txt
           gh release download "$tag" -D ../verify
           (cd ../verify && sha256sum -c SHA256SUMS.txt)
           gh release edit "$tag" --draft=false --latest

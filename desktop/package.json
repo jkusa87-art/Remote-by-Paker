@@ -1,6 +1,6 @@
 {
   "name": "remote-by-paker",
-  "version": "1.9.4",
+  "version": "1.9.5",
   "description": "Pomoc i Dostęp Zdalny by Paker — połącz się i pomóż na odległość",
   "main": "main.js",
   "author": "PakerSoft (https://pakersoft.com)",
@@ -24,7 +24,7 @@
     "productName": "Remote Help by Paker",
     "executableName": "Remote Help by Paker",
     "files": [
-      "main.js",
+      "main.js", "starsze.js",
       "menu-pol.js",
       "paker-folder.js", "preload.js",
       "vk.js",

@@ -3,6 +3,7 @@
    wstrzykiwanie myszy i klawiatury (Windows: PakerInput.exe, Linux: xdotool), zasłonięcie ekranu,
    pasek sesji, listę programów, akcje systemowe i zapis plików. */
 const { Notification, dialog, app, nativeTheme, nativeImage, BrowserWindow, ipcMain, Menu, shell, desktopCapturer, screen, clipboard, session, globalShortcut, safeStorage, Tray, powerSaveBlocker, net } = require('electron');
+require('./starsze.js'); // Electron 22 w wydaniu dla starszych Windows
 require('./menu-pol.js'); // Wklej pod prawym przyciskiem
 const path = require('path');
 const saveDir = require('./paker-folder')('Pomoc Zdalna', 'Remote Help'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
@@ -212,11 +213,15 @@ function sessionBar(st) {
 const PS = (script) => new Promise((res) => {
   cp.execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { windowsHide: true, maxBuffer: 32 * 1024 * 1024, encoding: 'utf8' }, (err, out) => res(err ? '' : out));
 });
+/* Windows 7 ma PowerShell 2.0, bez ConvertTo-Json: każdy program to wiersz pól w base64 */
+const OLD = parseInt(process.versions.electron, 10) === 22, FIELDS = ['DisplayName', 'DisplayVersion', 'Publisher', 'UninstallString'];
+const OLD_LIST = `ForEach-Object { $p=$_; (@('${FIELDS.join("','")}') | ForEach-Object { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$p.$_)) }) -join '|' }`;
+const oldList = (t) => String(t || '').split(/\s+/).filter((l) => l.includes('|')).map((l) => Object.fromEntries(l.split('|').map((x, i) => [FIELDS[i], Buffer.from(x, 'base64').toString('utf8')])));
 let progCache = [];
 async function programs() {
   if (!isWin) return [];
-  const out = await PS(`[Console]::OutputEncoding=[Text.Encoding]::UTF8; $k='HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'; Get-ItemProperty $k -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -and $_.UninstallString -and -not $_.SystemComponent -and -not $_.ParentKeyName } | Select-Object DisplayName,DisplayVersion,Publisher,UninstallString,PSPath | ConvertTo-Json -Compress`);
-  let list = []; try { list = JSON.parse(out || '[]'); } catch { list = []; }
+  const out = await PS(`[Console]::OutputEncoding=[Text.Encoding]::UTF8; $k='HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'; Get-ItemProperty $k -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -and $_.UninstallString -and -not $_.SystemComponent -and -not $_.ParentKeyName } | Select-Object DisplayName,DisplayVersion,Publisher,UninstallString,PSPath | ` + (OLD ? OLD_LIST : 'ConvertTo-Json -Compress'));
+  let list = []; try { list = OLD ? oldList(out) : JSON.parse(out || '[]'); } catch { list = []; }
   if (!Array.isArray(list)) list = [list];
   const seen = new Set();
   progCache = list.filter((p) => p && p.DisplayName && !seen.has(p.DisplayName + p.DisplayVersion) && seen.add(p.DisplayName + p.DisplayVersion))

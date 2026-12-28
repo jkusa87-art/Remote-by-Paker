@@ -25,6 +25,7 @@ Zawsze najnowsza wersja. Za darmo i bez konta.
 | System | Plik |
 |---|---|
 | **Windows 10 i 11** | [`Remote-Windows.exe`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-Windows.exe) |
+| **Windows 7, 8.1 i komputery 32-bitowe** (wersja testowa) | [`Remote-Windows7.exe`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-Windows7.exe) – niesprawdzone na prawdziwym Windows 7 |
 | **Android** | [`Remote-Android.apk`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-Android.apk) |
 | **Linux** | [`Remote-Linux.AppImage`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-Linux.AppImage) |
 | **macOS** | [`Remote-macOS-AppleSilicon.dmg`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-macOS-AppleSilicon.dmg) |

@@ -15,3 +15,4 @@ enigma/dist/
 enigma/local.*
 enigma/panel/qrcode.js
 enigma/panel/icon.png
+desktop/dist-win7/
