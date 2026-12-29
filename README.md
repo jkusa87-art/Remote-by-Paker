@@ -7,7 +7,7 @@
   <a href="https://github.com/jkusa87-art/Remote-by-Paker/releases/latest"><img src="https://img.shields.io/github/v/release/jkusa87-art/Remote-by-Paker?label=pobierz&style=for-the-badge&color=f08a24" alt="Najnowsza wersja"></a>
   <a href="https://github.com/jkusa87-art/Remote-by-Paker/releases"><img src="https://img.shields.io/github/downloads/jkusa87-art/Remote-by-Paker/total?label=pobrania&style=for-the-badge" alt="Liczba pobrań"></a>
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/licencja-GPL%20v3-green?style=for-the-badge" alt="GPL v3"></a>
-  <img src="https://img.shields.io/badge/działa%20na-Windows%20%7C%20Android%20%7C%20Linux%20%7C%20macOS-blue?style=for-the-badge" alt="Windows | Android | Linux | macOS">
+  <img src="https://img.shields.io/badge/działa%20na-Windows%20%7C%20Android%20%7C%20Linux-blue?style=for-the-badge" alt="Windows | Android | Linux">
   <a href="https://pakersoft.com/pomoc/?app=remote&lang=pl"><img src="https://img.shields.io/badge/instrukcja-jak%20to%20działa-7c3aed?style=for-the-badge" alt="Instrukcja: jak to działa"></a>
   <a href="https://pakersoft.com/?app=remote"><img src="https://img.shields.io/badge/strona-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
 </p>
@@ -28,8 +28,6 @@ Zawsze najnowsza wersja. Za darmo i bez konta.
 | **Windows 7, 8.1 i komputery 32-bitowe** (wersja testowa) | [`Remote-Windows7.exe`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-Windows7.exe) – niesprawdzone na prawdziwym Windows 7 |
 | **Android** | [`Remote-Android.apk`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-Android.apk) |
 | **Linux** | [`Remote-Linux.AppImage`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-Linux.AppImage) |
-| **macOS** | [`Remote-macOS-AppleSilicon.dmg`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-macOS-AppleSilicon.dmg) |
-| **macOS** | [`Remote-macOS-Intel.dmg`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-macOS-Intel.dmg) |
 
 Windows może pokazać ostrzeżenie SmartScreen, bo pliki nie mają płatnego podpisu cyfrowego. Sumy kontrolne są w pliku `SHA256SUMS.txt` przy wydaniu.
 
@@ -83,7 +81,6 @@ Program do pomocy zdalnej z rodziny Paker. Łączy komputery, telefony i telewiz
 |---|---|---|
 | Windows | `desktop/` (Electron) | udostępnia ekran ze sterowaniem i łączy się z innymi |
 | Linux (AppImage) | `desktop/` | to samo; sterowanie przez `xdotool` (X11) |
-| macOS (Apple Silicon i Intel) | `desktop/` | łączy się z innymi; własny ekran pokazuje bez sterowania |
 | Android i Android TV | `android/` | udostępnia ekran (sterowanie dotykiem przez usługę ułatwień dostępu) i łączy się z innymi |
 | Dekodery Enigma2 (Zgemma i inne) | `enigma/` | udostępnia panel WWW, SSH, FTP i strumienie dekodera (bez obrazu ekranu) |
 | Home Assistant (dodatek) | `homeassistant/`, `enigma/` | udostępnia Home Assistanta telefonowi i komputerowi, także spoza domu |
@@ -137,7 +134,7 @@ Z zewnątrz widać tylko Home Assistanta; inne urządzenia w domu włącza się 
 - Android: sterowanie wymaga włączenia usługi ułatwień dostępu „Pomoc i Dostęp Zdalny by Paker”. Android pyta o zgodę na nagrywanie ekranu przy każdym połączeniu (na Androidzie 14+ zawsze). Zasłonięcie ekranu i schowek nie są dostępne. Na telewizorze aplikacje sterowane wyłącznie pilotem mogą nie reagować na dotknięcia.
 - Za bardzo restrykcyjnym NAT-em połączenie bezpośrednie może się nie udać — wtedy pomaga własny serwer TURN (Ustawienia › Zaawansowane).
 
-- Urządzenia w sieci: urządzenie pośredniczące musi być w Wi-Fi lub na kablu w tej samej sieci co dekoder. Na macOS i Linuksie adres FTP jest kopiowany do schowka zamiast otwierania programu.
+- Urządzenia w sieci: urządzenie pośredniczące musi być w Wi-Fi lub na kablu w tej samej sieci co dekoder. Na Linuksie adres FTP jest kopiowany do schowka zamiast otwierania programu.
 
 - Dekoder: nowy obraz systemu (flash) usuwa wtyczkę. Pierwsza instalacja wymaga dostępu do SSH dekodera i jego hasła.
 
@@ -153,7 +150,7 @@ Z zewnątrz widać tylko Home Assistanta; inne urządzenia w domu włącza się 
 Po zmianie czegokolwiek w `shared/` uruchom `./sync.sh`.
 
 ## Wydanie
-Tag `vX.Y.Z` (albo gałąź `wydaj-vX.Y.Z`) uruchamia workflow `Release`: `Remote-Windows.exe` (instalator NSIS), `Remote-Android.apk`, `Remote-Linux.AppImage`, `Remote-macOS-AppleSilicon.dmg`, `Remote-macOS-Intel.dmg`. Strona w przeglądarce: https://jkusa87-art.github.io/Remote-by-Paker/
+Tag `vX.Y.Z` (albo gałąź `wydaj-vX.Y.Z`) uruchamia workflow `Release`: `Remote-Windows.exe` (instalator NSIS), `Remote-Android.apk`, `Remote-Linux.AppImage`. Strona w przeglądarce: https://jkusa87-art.github.io/Remote-by-Paker/
 
 ## Licencja
 GNU GPL v3 — zob. `LICENSE.txt`. Autor: pakersoft.com.

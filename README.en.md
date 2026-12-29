@@ -7,7 +7,7 @@
   <a href="https://github.com/jkusa87-art/Remote-by-Paker/releases/latest"><img src="https://img.shields.io/github/v/release/jkusa87-art/Remote-by-Paker?label=download&style=for-the-badge&color=f08a24" alt="Latest version"></a>
   <a href="https://github.com/jkusa87-art/Remote-by-Paker/releases"><img src="https://img.shields.io/github/downloads/jkusa87-art/Remote-by-Paker/total?label=downloads&style=for-the-badge" alt="Downloads"></a>
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-GPL%20v3-green?style=for-the-badge" alt="GPL v3"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android%20%7C%20Linux%20%7C%20macOS-blue?style=for-the-badge" alt="Windows | Android | Linux | macOS">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android%20%7C%20Linux-blue?style=for-the-badge" alt="Windows | Android | Linux">
   <a href="https://pakersoft.com/pomoc/?app=remote&lang=en"><img src="https://img.shields.io/badge/guide-how%20it%20works-7c3aed?style=for-the-badge" alt="Guide: how it works"></a>
   <a href="https://pakersoft.com/?app=remote"><img src="https://img.shields.io/badge/website-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
 </p>
@@ -28,8 +28,6 @@ Always the latest version. Free, no account needed.
 | **Windows 7, 8.1 and 32-bit computers** (test version) | [`Remote-Windows7.exe`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-Windows7.exe) – not checked on a real Windows 7 |
 | **Android** | [`Remote-Android.apk`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-Android.apk) |
 | **Linux** | [`Remote-Linux.AppImage`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-Linux.AppImage) |
-| **macOS** | [`Remote-macOS-AppleSilicon.dmg`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-macOS-AppleSilicon.dmg) |
-| **macOS** | [`Remote-macOS-Intel.dmg`](https://github.com/jkusa87-art/Remote-by-Paker/releases/latest/download/Remote-macOS-Intel.dmg) |
 
 Windows may show a SmartScreen warning because the files have no paid digital signature. Checksums are in `SHA256SUMS.txt` next to the release.
 
