@@ -198,7 +198,7 @@ func (b *Broker) loop() {
 		select {
 		case <-b.s.done:
 			return
-		case <-time.After(delay):
+		case <-time.After(delay/2 + time.Duration(int64(delay/2)*int64(rnd(1)[0])/255)):
 		}
 		if delay *= 2; delay > 30*time.Second {
 			delay = 30 * time.Second

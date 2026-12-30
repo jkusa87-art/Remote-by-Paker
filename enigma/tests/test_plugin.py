@@ -1,0 +1,118 @@
+import importlib
+import json
+import os
+import pathlib
+import sys
+import tempfile
+import types
+import unittest
+from unittest.mock import patch
+
+def mock_module(name, **values):
+    module = types.ModuleType(name)
+    module.__dict__.update(values)
+    sys.modules[name] = module
+
+class Timer:
+    def __init__(self):
+        self.callback = []
+        self.running = False
+    def start(self, delay, once):
+        self.running = True
+        self.delay = delay
+        self.once = once
+    def stop(self):
+        self.running = False
+
+class Screen(dict):
+    def __init__(self, session):
+        self.session = session
+        self.onLayoutFinish = []
+        self.onClose = []
+    def close(self):
+        for callback in self.onClose:
+            callback()
+
+class Label:
+    def __init__(self, text):
+        self.text = text
+    def setText(self, text):
+        self.text = text
+
+mock_module("enigma", eTimer=Timer, getDesktop=lambda _: types.SimpleNamespace(size=lambda: types.SimpleNamespace(width=lambda:1280, height=lambda:720)))
+mock_module("Components.ActionMap", ActionMap=lambda *args: args)
+mock_module("Components.Label", Label=Label)
+mock_module("Components.Language", language=types.SimpleNamespace(getLanguage=lambda:"pl_PL"))
+mock_module("Plugins.Plugin", PluginDescriptor=types.SimpleNamespace(WHERE_PLUGINMENU=1, WHERE_SESSIONSTART=2))
+mock_module("Screens.MessageBox", MessageBox=types.SimpleNamespace(TYPE_YESNO=1, TYPE_ERROR=2))
+mock_module("Screens.Screen", Screen=Screen)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+plugin = importlib.import_module("plugin.plugin")
+
+class PluginTests(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.TemporaryDirectory()
+        self.addCleanup(self.root.cleanup)
+        self.cfg = os.path.join(self.root.name, "config.json")
+        self.status = os.path.join(self.root.name, "status.json")
+        for key, value in (("CONFIG", self.cfg), ("STATUS", self.status)):
+            p = patch.object(plugin, key, value)
+            p.start()
+            self.addCleanup(p.stop)
+        plugin.save_config({"id":"123456789", "password":"abcdefgh2345", "enabled":True, "lan":False, "signal":"custom"})
+        self.screen = plugin.PakerRemoteScreen(None)
+    def test_password_hidden_and_timed(self):
+        with patch.object(plugin, "local_ip", return_value="192.168.1.20"), patch.object(plugin, "live_status", return_value={"state":"on","sessions":[]}):
+            self.screen.refresh()
+            self.assertEqual(self.screen["ip"].text, "192.168.1.20")
+            self.assertEqual(self.screen["id"].text, "123 456 789")
+            self.assertNotIn("abcdefgh2345", self.screen["pw"].text)
+            self.screen.toggle_password()
+            self.assertEqual(self.screen["pw"].text,"abcdefgh2345")
+            self.assertEqual(self.screen.hide_timer.delay,30000)
+            self.assertTrue(self.screen.hide_timer.once)
+            self.screen.hide_password()
+            self.assertNotEqual(self.screen["pw"].text,"abcdefgh2345")
+            self.screen.toggle_password()
+            self.screen.close()
+            self.assertFalse(self.screen.hide_timer.running)
+            self.assertEqual(self.screen["pw"].text,"")
+    def test_rotate_preserves_config(self):
+        self.screen.set_password(False)
+        self.assertEqual(plugin.read_json(self.cfg)["password"],"abcdefgh2345")
+        with patch.object(plugin, "new_password", return_value="zyxwvuts2345"):
+            self.screen.set_password(True)
+        c = plugin.read_json(self.cfg)
+        self.assertEqual(c["id"],"123456789")
+        self.assertEqual(c["signal"],"custom")
+        self.assertFalse(c["lan"])
+        self.assertEqual(c["password"],"zyxwvuts2345")
+        self.assertEqual(os.stat(self.cfg).st_mode & 0o777, 0o600)
+        self.assertFalse(self.screen.revealed)
+    def test_ip_and_state_refresh(self):
+        with patch.object(plugin, "local_ip", side_effect=["192.168.1.20","192.168.1.21",""]), patch.object(plugin, "live_status", side_effect=[{"state":"on","sessions":[]},{"state":"on","sessions":["Tester"]},{}]):
+            self.screen.refresh()
+            self.assertEqual(self.screen["ip"].text,"192.168.1.20")
+            self.screen.refresh()
+            self.assertEqual(self.screen["ip"].text,"192.168.1.21")
+            self.assertIn("Tester",self.screen["state"].text)
+            self.screen.refresh()
+            self.assertEqual(self.screen["ip"].text,plugin._("no_ip"))
+            self.assertEqual(self.screen["state"].text,plugin._("not_running"))
+    def test_stale_status(self):
+        with open(self.status,"w") as f:
+            json.dump({"pid":123,"state":"on","sessions":["Nobody"]},f)
+        with patch.object(plugin.os,"readlink",side_effect=OSError):
+            self.assertEqual(plugin.live_status(),{})
+        with patch.object(plugin.os,"readlink",return_value=plugin.AGENT):
+            self.assertEqual(plugin.live_status()["state"],"on")
+    def test_all_languages(self):
+        for key in ("ip","no_ip","show_pw","hide_pw","menu_lan","not_running"):
+            self.assertEqual(set(plugin.TEXTS[key]),set(plugin.NAMES))
+    def test_ip_no_network(self):
+        with patch.object(plugin.os,"listdir",return_value=["lo"]):
+            with patch.object(plugin,"open",side_effect=OSError,create=True):
+                self.assertEqual(plugin.local_ip(),"")
+
+if __name__ == "__main__":
+    unittest.main()

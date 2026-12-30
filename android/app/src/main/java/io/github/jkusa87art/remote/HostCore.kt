@@ -254,7 +254,7 @@ class HostCore(private val ctx: Context, private val events: (JSONObject) -> Uni
             if (online != any) { online = any; emitNet() }
             later()
         }
-        private fun later() { if (stopped) return; val d = minOf(30000L, 1000L shl minOf(retry++, 5)); exec.schedule({ if (!stopped && ws == null && brokers.contains(this)) connect() }, d, TimeUnit.MILLISECONDS) }
+        private fun later() { if (stopped) return; val cap = minOf(30000L, 1000L shl minOf(retry++, 5)); val d = cap / 2 + rnd.nextInt((cap / 2).toInt() + 1); exec.schedule({ if (!stopped && ws == null && brokers.contains(this)) connect() }, d, TimeUnit.MILLISECONDS) }
         fun close() { ping?.cancel(false); val w = ws; ws = null; ready = false; try { w?.send(ByteString.of(0xe0.toByte(), 0)); w?.close(1000, null) } catch (_: Exception) {} }
     }
 
