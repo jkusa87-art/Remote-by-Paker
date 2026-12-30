@@ -1,5 +1,11 @@
-## Remote by Paker 1.9.5
+## Remote by Paker 1.9.6
 
-Nowość: osobny plik `Remote-Windows7.exe` dla starszych komputerów – 32-bitowy, dla Windows 7, 8.1, 10 i 11 (wersja testowa). Nie był sprawdzony na prawdziwym Windows 7, tylko na nowszym Windows. Korzysta ze starszego silnika bez nowych poprawek bezpieczeństwa, więc na Windows 10 i 11 (64 bity) wybierz zwykły `Remote-Windows.exe`.
+- Enigma2: bieżący lokalny adres IPv4 obok ID i stanu połączenia, odświeżany co 2 sekundy.
+- Hasło usługi domyślnie ukryte. Żółty pokazuje je na 30 sekund, niebieski generuje nowe po potwierdzeniu, zielony przełącza dostęp, MENU zmienia zakres sieci.
+- Instalator SSH weryfikuje obecność wtyczki i nie wypisuje hasła w terminalu. Po pierwszej instalacji może być potrzebny restart interfejsu Enigma2.
+- Zachowane ID, ustawienia, protokół i dotychczasowe uprawnienia. Nie zmieniono serwerów sygnalizacyjnych.
 
-New: a separate `Remote-Windows7.exe` for older computers – 32-bit, for Windows 7, 8.1, 10 and 11 (test version). It has not been checked on a real Windows 7, only on a newer Windows. It uses an older engine without new security fixes, so on 64-bit Windows 10 and 11 choose the regular `Remote-Windows.exe`.
+- Enigma2: current local IPv4, ID and connection state, refreshed every two seconds.
+- Service password masked by default. Yellow reveals it for 30 seconds; blue rotates it after confirmation; green toggles access; MENU changes network scope.
+- SSH installer verifies plugin presence and no longer prints the password. A GUI restart may be needed after the first installation.
+- Existing credentials, configuration, protocol and access scope are preserved. Signalling servers are unchanged.

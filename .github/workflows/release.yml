@@ -26,6 +26,7 @@ jobs:
         run: |
           V="${TAG#v}"
           case "$V" in [0-9]*) ;; *) V=0.0.0;; esac
+          python3 -m unittest discover -s enigma/tests -v
           (cd enigma && go vet . && go test .)
           enigma/build.sh "$V"
           cp enigma/dist/paker-remote.ipk Remote-Enigma2.ipk
@@ -301,3 +302,4 @@ jobs:
           sed -i "s/^version: .*/version: \"$v\"/" homeassistant/config.yaml
           git -c user.name=PakerSoft.com -c user.email=PakerSoft@gmail.com commit -qam "Dodatek do Home Assistanta $v"
           for i in 1 2 3; do git push origin HEAD:main && break; git pull --rebase origin main; done
+
