@@ -3,8 +3,8 @@ ARG BUILD_ARCH=amd64
 ARG BUILD_VERSION
 ARG BASE=https://github.com/jkusa87-art/Remote-by-Paker/releases/download
 # sumy kontrolne wpisuje wydanie (release.yml)
-ARG SUM_amd64=615f36a54494657cd42fdd3d07b1c26448c53ef2f429d2103f955c532dc106e0
-ARG SUM_aarch64=979f5cbcd6efba0e968cf33b0b2ecda876db670c9eb2e0b508050f2d89625e67
+ARG SUM_amd64=fb85206bbc87e382702f18f3852f8ac2c2296e1cfcbc8ce080bda0277fd77846
+ARG SUM_aarch64=a6b492315d93131657f3fdc230325c3415d0a5f9fe987b727e0864a5137fa32d
 RUN set -e; \
     case "$BUILD_ARCH" in amd64) S=$SUM_amd64;; aarch64) S=$SUM_aarch64;; *) echo "unsupported: $BUILD_ARCH"; exit 1;; esac; \
     wget -q -O /paker-remote "$BASE/v$BUILD_VERSION/Remote-HomeAssistant-$BUILD_ARCH"; \
