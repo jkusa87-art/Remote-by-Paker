@@ -1510,7 +1510,7 @@
       if (a === 'progress') { t.x.write('\r\x1b[36m' + T('Instaluję wtyczkę…') + ' ' + b + '%\x1b[0m' + (b === 100 ? '\r\n' : '')); return; }
       if (a === 'start') { $('#tInst').disabled = true; t.x.write('\r\n'); return; }
       $('#tInst').disabled = false; if (a === 'ok') $('#tInst').hidden = true;
-      t.x.write('\r\n' + (a === 'ok' ? '\x1b[32m' + T('Gotowe. Zapisz ID i hasło widoczne wyżej – nimi połączysz się z dekoderem bez telefonu.') : '\x1b[31m' + (a === 'noopkg' ? T('To urządzenie nie jest dekoderem z Enigma2.') : T('Instalacja nie powiodła się.'))) + '\x1b[0m\r\n');
+      t.x.write('\r\n' + (a === 'ok' ? '\x1b[32m' + T('Gotowe. Odczytaj ID i hasło we wtyczce na telewizorze. Jeśli jej nie widać, uruchom ponownie interfejs Enigma2 w dogodnym momencie.') : '\x1b[31m' + (a === 'noopkg' ? T('To urządzenie nie jest dekoderem z Enigma2.') : T('Instalacja nie powiodła się.'))) + '\x1b[0m\r\n');
       window.paker.term.write(id, '\r'); t.x.focus();
     }
   });
@@ -1562,7 +1562,7 @@
   new ResizeObserver(() => { if (TM) TM.fit(); }).observe($('#tBox'));
   $('#tInst').onclick = async () => {
     const t = TM; if (!t || !t.open) return;
-    const ok = await modal(`<h3>${T('Zainstaluj wtyczkę na dekoderze')}</h3><p>${T('Dekoder dostanie stałe ID i hasło, dzięki którym połączysz się z nim z dowolnego miejsca. Zobaczysz je w terminalu po instalacji.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="1">${T('Zainstaluj')}</button></div>`);
+    const ok = await modal(`<h3>${T('Zainstaluj wtyczkę na dekoderze')}</h3><p>${T('Po instalacji otwórz na dekoderze Menu → Wtyczki → Pomoc i Dostęp Zdalny by Paker. Znajdziesz tam ID, a żółtym przyciskiem pokażesz hasło usługi.')}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="1">${T('Zainstaluj')}</button></div>`);
     if (ok && TM === t && t.id) window.paker.term.install(t.id);
   };
   /* urządzenie w mojej własnej sieci: adres wpisany ręcznie */

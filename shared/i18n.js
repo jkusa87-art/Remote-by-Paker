@@ -4178,20 +4178,20 @@
 "Cihaz adresi",
 "设备地址"
 ],
-"Dekoder dostanie stałe ID i hasło, dzięki którym połączysz się z nim z dowolnego miejsca. Zobaczysz je w terminalu po instalacji.": [
-"The receiver gets a permanent ID and password that let you connect to it from anywhere. You’ll see them in the terminal after installation.",
-"Der Receiver erhält eine feste ID und ein Passwort, mit denen Sie sich von überall verbinden. Beides steht nach der Installation im Terminal.",
-"Le décodeur reçoit un ID et un mot de passe permanents pour vous y connecter de partout. Ils s’affichent dans le terminal après l’installation.",
-"El receptor recibe un ID y una contraseña permanentes para conectarte desde cualquier lugar. Los verás en el terminal tras la instalación.",
-"Il decoder riceve un ID e una password permanenti per collegarti da ovunque. Li vedrai nel terminale dopo l’installazione.",
-"O receptor recebe um ID e uma senha permanentes para você se conectar de qualquer lugar. Eles aparecem no terminal após a instalação.",
-"De ontvanger krijgt een vast ID en wachtwoord waarmee u overal vandaan verbindt. U ziet ze na de installatie in de terminal.",
-"Přijímač dostane stálé ID a heslo, se kterými se k němu připojíte odkudkoli. Po instalaci je uvidíte v terminálu.",
-"Prijímač dostane stále ID a heslo, s ktorými sa k nemu pripojíte odkiaľkoľvek. Po inštalácii ich uvidíte v termináli.",
-"Ресивер отримає постійні ID і пароль, щоб ви могли підключатися звідусіль. Ви побачите їх у терміналі після встановлення.",
-"Ресивер получит постоянные ID и пароль, чтобы подключаться к нему откуда угодно. Вы увидите их в терминале после установки.",
-"Alıcı, her yerden bağlanmanızı sağlayan kalıcı bir kimlik ve parola alır. Kurulumdan sonra terminalde görünür.",
-"机顶盒将获得固定 ID 和密码,可从任何地方连接。安装后会显示在终端中。"
+"Po instalacji otwórz na dekoderze Menu → Wtyczki → Pomoc i Dostęp Zdalny by Paker. Znajdziesz tam ID, a żółtym przyciskiem pokażesz hasło usługi.": [
+"After installation, open Menu → Plugins → Remote Help and Access by Paker on the receiver. You will find its ID there; press yellow to reveal the service password.",
+"Öffnen Sie nach der Installation am Receiver Menü → Plugins → Fernhilfe und Fernzugriff by Paker. Dort finden Sie die ID; die gelbe Taste zeigt das Dienstpasswort.",
+"Après l’installation, ouvrez Menu → Extensions → Assistance et accès à distance by Paker sur le décodeur. L’ID y figure ; la touche jaune affiche le mot de passe du service.",
+"Tras la instalación, abre Menú → Complementos → Asistencia y acceso remoto by Paker en el receptor. Allí encontrarás el ID; pulsa el botón amarillo para ver la contraseña del servicio.",
+"Dopo l’installazione, apri Menu → Plugin → Assistenza e accesso remoto by Paker sul decoder. Troverai l’ID; premi il tasto giallo per mostrare la password del servizio.",
+"Após a instalação, abra Menu → Plugins → Ajuda e acesso remoto by Paker no receptor. Lá está o ID; pressione o botão amarelo para mostrar a senha do serviço.",
+"Open na installatie op de ontvanger Menu → Plug-ins → Hulp en toegang op afstand by Paker. Daar staat het ID; druk op geel om het dienstwachtwoord te tonen.",
+"Po instalaci otevřete na přijímači Menu → Pluginy → Vzdálená pomoc a přístup by Paker. Zde najdete ID; žluté tlačítko zobrazí heslo služby.",
+"Po inštalácii otvorte na prijímači Menu → Pluginy → Vzdialená pomoc a prístup by Paker. Nájdete tam ID; žltým tlačidlom zobrazíte heslo služby.",
+"Після встановлення відкрийте на ресивері Меню → Плагіни → Віддалена допомога і доступ by Paker. Там є ID; жовта кнопка показує пароль служби.",
+"После установки откройте на ресивере Меню → Плагины → Удалённая помощь и доступ by Paker. Там указан ID; жёлтая кнопка показывает пароль службы.",
+"Kurulumdan sonra alıcıda Menü → Eklentiler → Uzaktan Yardım ve Erişim by Paker bölümünü açın. Kimliği burada bulur, sarı tuşla hizmet parolasını görürsünüz.",
+"安装后，在机顶盒上打开菜单 → 插件 → 远程协助与访问 by Paker。此处显示 ID，按黄色键可显示服务密码。"
 ],
 "Dla dekodera, routera lub komputera w Twojej sieci. Ze zdalnym dekoderem połącz się najpierw po ID – terminal będzie na jego liście.": [
 "For a receiver, router or computer on your network. Connect to a remote receiver by ID first – the terminal will be on its list.",
@@ -4208,20 +4208,20 @@
 "Ağınızdaki alıcı, yönlendirici veya bilgisayar için. Uzak alıcıya önce kimlikle bağlanın – terminal listesinde olacaktır.",
 "用于您网络中的机顶盒、路由器或电脑。远程机顶盒请先通过 ID 连接,终端会出现在其列表中。"
 ],
-"Gotowe. Zapisz ID i hasło widoczne wyżej – nimi połączysz się z dekoderem bez telefonu.": [
-"Done. Write down the ID and password shown above – they connect you to the receiver without the phone.",
-"Fertig. Notieren Sie die ID und das Passwort oben – damit verbinden Sie sich ohne Handy mit dem Receiver.",
-"Terminé. Notez l’ID et le mot de passe ci-dessus : ils vous connectent au décodeur sans le téléphone.",
-"Listo. Anota el ID y la contraseña de arriba: con ellos te conectarás al receptor sin el teléfono.",
-"Fatto. Annota l’ID e la password qui sopra: ti collegano al decoder senza telefono.",
-"Pronto. Anote o ID e a senha acima – com eles você se conecta ao receptor sem o telefone.",
-"Klaar. Noteer het ID en wachtwoord hierboven – daarmee verbindt u zonder telefoon met de ontvanger.",
-"Hotovo. Zapište si ID a heslo výše – s nimi se k přijímači připojíte bez telefonu.",
-"Hotovo. Zapíšte si ID a heslo vyššie – s nimi sa k prijímaču pripojíte bez telefónu.",
-"Готово. Запишіть ID і пароль вище – з ними ви підключитеся до ресивера без телефону.",
-"Готово. Запишите ID и пароль выше – с ними вы подключитесь к ресиверу без телефона.",
-"Tamam. Yukarıdaki kimliği ve parolayı not alın – alıcıya telefonsuz bağlanmanızı sağlar.",
-"完成。请记下上方的 ID 和密码,之后无需手机即可连接机顶盒。"
+"Gotowe. Odczytaj ID i hasło we wtyczce na telewizorze. Jeśli jej nie widać, uruchom ponownie interfejs Enigma2 w dogodnym momencie.": [
+"Done. Read the ID and password in the plugin on the TV. If it is missing, restart the Enigma2 interface when convenient.",
+"Fertig. Lesen Sie ID und Passwort im Plugin am Fernseher ab. Falls es fehlt, starten Sie die Enigma2-Oberfläche bei Gelegenheit neu.",
+"Terminé. Consultez l’ID et le mot de passe dans l’extension sur le téléviseur. Si elle est absente, redémarrez l’interface Enigma2 au moment opportun.",
+"Listo. Consulta el ID y la contraseña en el complemento del televisor. Si no aparece, reinicia la interfaz de Enigma2 cuando convenga.",
+"Fatto. Leggi ID e password nel plugin sul televisore. Se non appare, riavvia l’interfaccia Enigma2 quando opportuno.",
+"Pronto. Consulte o ID e a senha no plugin da TV. Se ele não aparecer, reinicie a interface Enigma2 quando for conveniente.",
+"Klaar. Lees het ID en wachtwoord in de plug-in op de tv. Ontbreekt deze, herstart dan de Enigma2-interface wanneer het uitkomt.",
+"Hotovo. ID a heslo najdete v pluginu na televizoru. Pokud chybí, restartujte rozhraní Enigma2 ve vhodnou chvíli.",
+"Hotovo. ID a heslo nájdete v plugine na televízore. Ak chýba, reštartujte rozhranie Enigma2 vo vhodnom čase.",
+"Готово. Перегляньте ID і пароль у плагіні на телевізорі. Якщо його немає, перезапустіть інтерфейс Enigma2 у зручний час.",
+"Готово. Посмотрите ID и пароль в плагине на телевизоре. Если его нет, перезапустите интерфейс Enigma2 в удобное время.",
+"Tamam. Kimlik ve parolayı TV’deki eklentiden okuyun. Eklenti görünmüyorsa uygun bir zamanda Enigma2 arayüzünü yeniden başlatın.",
+"完成。请在电视上的插件中查看 ID 和密码。若未显示插件，请在方便时重启 Enigma2 界面。"
 ],
 "Instalacja nie powiodła się.": [
 "Installation failed.",
