@@ -330,7 +330,7 @@ let terms = null;
 const term = () => terms || (terms = new Terms((id, ...a) => { if (win && !win.isDestroyed()) win.webContents.send('term', id, ...a); }, path.join(app.getPath('userData'), 'ssh-known.json')));
 const ipkPath = () => (app.isPackaged ? path.join(process.resourcesPath, 'paker-remote.ipk') : path.join(__dirname, '..', 'enigma', 'dist', 'paker-remote.ipk'));
 ipcMain.handle('termOpen', (e, o) => term().open(o || {}));
-ipcMain.on('term', (e, op, id, ...a) => { if (op === 'install') term().install(id, ipkPath()); else if (['write', 'resize', 'answer', 'shown', 'close'].includes(op)) term()[op](id, ...a); });
+ipcMain.on('term', (e, op, id, ...a) => { if (op === 'install') term().install(id, ipkPath()); else if (['write', 'resize', 'answer', 'shown', 'restart', 'close'].includes(op)) term()[op](id, ...a); });
 
 /* ---------------- zapamiętane hasła: szyfrowane kontem użytkownika systemu (DPAPI, Pęk kluczy, libsecret) ---------------- */
 const canSave = () => { try { return safeStorage.isEncryptionAvailable() && !(isLinux && safeStorage.getSelectedStorageBackend() === 'basic_text'); } catch { return false; } };

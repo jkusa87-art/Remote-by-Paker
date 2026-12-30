@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('paker', {
     answer: (id, v) => ipcRenderer.send('term', 'answer', id, v),
     shown: (id, n) => ipcRenderer.send('term', 'shown', id, n),
     install: (id) => ipcRenderer.send('term', 'install', id),
+    restart: (id) => ipcRenderer.send('term', 'restart', id),
     close: (id) => ipcRenderer.send('term', 'close', id),
     on: (cb) => ipcRenderer.on('term', (e, id, type, a, b) => cb(id, type, a, b)),
   },

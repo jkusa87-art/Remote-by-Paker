@@ -1,5 +1,5 @@
 /* Terminal SSH i Telnet (proces główny). Interfejs wysyła klawisze i rozmiar okna, stąd wracają zdarzenia:
-   data(bajty) · ask({k:'password'|'hostkey', …}) · state('connecting'|'open'|'closed', powód) · install('start'|'progress', %|'ok'|'noopkg'|'fail').
+   data(bajty) · ask({k:'password'|'hostkey', …}) · state('connecting'|'open'|'closed', powód) · install('start'|'progress', %|'ok'|'noopkg'|'fail') · restart('ok'|'fail').
    Hasło podaje się w oknie programu, trzymane jest tylko do końca logowania i nigdzie nie jest zapisywane. */
 const net = require('net'), fs = require('fs'), crypto = require('crypto');
 const { Client } = require('ssh2');
@@ -9,6 +9,8 @@ const clampSize = (c, r) => [Math.max(20, Math.min(500, c | 0 || 80)), Math.max(
 /* starsze dekodery i routery mają tylko starsze algorytmy – dopisujemy je na końcu listy, więc nowsze mają pierwszeństwo */
 const OLD = { kex: ['diffie-hellman-group14-sha1', 'diffie-hellman-group-exchange-sha1', 'diffie-hellman-group1-sha1'], serverHostKey: ['ssh-rsa'], cipher: ['aes256-cbc', 'aes128-cbc', '3des-cbc'], hmac: ['hmac-sha1'] };
 const INSTALL = `command -v opkg >/dev/null 2>&1 || exit 77; d=$(mktemp -d /tmp/paker-remote.XXXXXX) || exit 1; trap 'rm -f "$d/paker-remote.ipk"; rmdir "$d"' EXIT; cat > "$d/paker-remote.ipk" && opkg install --force-reinstall "$d/paker-remote.ipk" && test -f /usr/lib/enigma2/python/Plugins/Extensions/PakerRemote/plugin.py && paker-remote version`;
+/* sam interfejs dekodera: init uruchamia go od razu na nowo, a połączenie SSH i usługa pomocy zdalnej działają dalej */
+const RESTART = `if command -v systemctl >/dev/null 2>&1 && systemctl cat enigma2 >/dev/null 2>&1; then systemctl restart enigma2; else killall -9 enigma2 2>/dev/null || kill -9 $(pidof enigma2); fi`;
 
 class Known {
   constructor(file) { this.file = file; }
@@ -118,6 +120,14 @@ class Ssh {
       next();
     });
   }
+  restart() {
+    if (!this.ready || this.busy) return;
+    let code = null;
+    this.c.exec(RESTART, (e, st) => {
+      if (e) { this.ev('restart', 'fail'); return; }
+      st.resume(); st.stderr.resume(); st.on('error', () => {}); st.on('exit', (c) => { code = c; }); st.on('close', () => this.ev('restart', code === 0 ? 'ok' : 'fail'));
+    });
+  }
   close() { clearTimeout(this.t); this.cb = null; this.c.end(); setTimeout(() => this.c.destroy(), 1000).unref(); }
 }
 
@@ -145,8 +155,9 @@ class Terms {
   /* ekran potwierdza, ile już narysował – dzięki temu „cat” wielkiego pliku nie zapycha pamięci */
   shown(id, n) { const t = this.m.get(id); if (t) { t.wait = Math.max(0, t.wait - n); if (t.wait < 1 << 18) t.x.resume(); } }
   install(id, ipk) { const x = this._x(id); if (x && x.install) x.install(ipk); }
+  restart(id) { const x = this._x(id); if (x && x.restart) x.restart(); }
   close(id) { const t = this.m.get(id); if (t) { this.m.delete(id); t.x.close(); } }
   closeAll() { for (const id of Array.from(this.m.keys())) this.close(id); }
 }
-module.exports = { Terms, INSTALL };
+module.exports = { Terms, INSTALL, RESTART };
 

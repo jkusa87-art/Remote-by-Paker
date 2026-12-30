@@ -1540,16 +1540,32 @@
     if (type === 'data') { t.x.write(a, () => window.paker.term.shown(id, a.length)); return; }
     if (type === 'state') {
       if (a === 'open') { t.open = true; $('#tState').textContent = T('połączono'); $('#tInst').hidden = !t.o.box; t.fit(); t.x.focus(); }
-      else { t.open = false; t.id = 0; if (modal.close && t.ask) modal.close(null); $('#tState').textContent = T('rozłączono'); $('#tInst').hidden = true; $('#tAgain').hidden = false; t.x.write('\r\n\x1b[33m' + (TERR[b] || T('Połączenie zakończone')) + '\x1b[0m\r\n'); }
+      else { t.open = false; t.id = 0; t.q = null; if (modal.close && t.ask) modal.close(null); $('#tState').textContent = T('rozłączono'); $('#tInst').hidden = true; $('#tAgain').hidden = false; t.x.write('\r\n\x1b[33m' + (TERR[b] || T('Połączenie zakończone')) + '\x1b[0m\r\n'); }
     } else if (type === 'ask') termAsk(t, id, a);
     else if (type === 'install') {
       if (a === 'progress') { t.x.write('\r\x1b[36m' + T('Instaluję wtyczkę…') + ' ' + b + '%\x1b[0m' + (b === 100 ? '\r\n' : '')); return; }
       if (a === 'start') { $('#tInst').disabled = true; t.x.write('\r\n'); return; }
       $('#tInst').disabled = false; if (a === 'ok') $('#tInst').hidden = true;
-      t.x.write('\r\n' + (a === 'ok' ? '\x1b[32m' + T('Gotowe. Odczytaj ID i hasło we wtyczce na telewizorze. Jeśli jej nie widać, uruchom ponownie interfejs Enigma2 w dogodnym momencie.') : '\x1b[31m' + (a === 'noopkg' ? T('To urządzenie nie jest dekoderem z Enigma2.') : T('Instalacja nie powiodła się.'))) + '\x1b[0m\r\n');
+      if (a === 'ok') { t.x.write('\r\n\x1b[32m' + T('Wtyczka zainstalowana. ID i hasło odczytasz w niej na telewizorze.') + '\x1b[0m\r\n'); termRestartAsk(t); return; }
+      t.x.write('\r\n' + ('\x1b[31m' + (a === 'noopkg' ? T('To urządzenie nie jest dekoderem z Enigma2.') : T('Instalacja nie powiodła się.'))) + '\x1b[0m\r\n');
+      window.paker.term.write(id, '\r'); t.x.focus();
+    } else if (type === 'restart') {
+      t.x.write((a === 'ok' ? '\x1b[32m✔ ' + T('GUI zrestartowane. Obraz wróci za kilkanaście sekund.') : '\x1b[31m' + T('Nie udało się zrestartować GUI. Zrób to w menu dekodera.')) + '\x1b[0m\r\n');
       window.paker.term.write(id, '\r'); t.x.focus();
     }
   });
+  /* pytanie po instalacji: litery „tak” i „nie” są w nawiasie w danym języku, inne klawisze są pomijane */
+  function termRestartAsk(t) {
+    const q = T('Czy chcesz teraz zrestartować GUI Enigma2? [t/n]'), m = /\[(.)\/(.)\]/.exec(q);
+    t.q = { yes: m[1], no: m[2] }; t.x.write('\x1b[33m' + q + ':\x1b[0m '); t.x.focus();
+  }
+  function termKey(t, s) {
+    if (!t.q) { window.paker.term.write(t.id, s); return; }
+    const k = s.toLowerCase(), yes = k === t.q.yes; if (!yes && k !== t.q.no) return;
+    t.q = null; t.x.write(s + '\r\n');
+    if (yes) { t.x.write('\x1b[36m' + T('Restartuję GUI…') + '\x1b[0m\r\n'); window.paker.term.restart(t.id); return; }
+    t.x.write('\x1b[33m' + T('Bez restartu. Wtyczka pojawi się po ponownym uruchomieniu GUI.') + '\x1b[0m\r\n'); window.paker.term.write(t.id, '\r');
+  }
   async function termAsk(t, id, q) {
     let v = null; t.ask = true;
     if (q.k === 'password') {
@@ -1570,7 +1586,7 @@
     const x = new X({ fontFamily: 'Consolas, "DejaVu Sans Mono", Menlo, monospace', fontSize: store.get('termFont', 15), cursorBlink: true, scrollback: 5000, theme: { background: '#0b0f18', foreground: '#dfe6f3' } });
     const f = new F(); x.loadAddon(f); x.open($('#tBox'));
     const t = TM = { o, x, id: 0, open: false, fit() { try { f.fit(); } catch (e) { /* ukryte okno */ } } };
-    t.fit(); x.onData((s) => { if (t.id) io.write(t.id, s); }); x.onResize((z) => { if (t.id) io.resize(t.id, z.cols, z.rows); });
+    t.fit(); x.onData((s) => { if (t.id) termKey(t, s); }); x.onResize((z) => { if (t.id) io.resize(t.id, z.cols, z.rows); });
     x.attachCustomKeyEventHandler((e) => {
       if (!e.ctrlKey || e.altKey || e.metaKey) return true;
       const k = e.code; const cp = k === 'KeyC' && (e.shiftKey || x.hasSelection()), ps = k === 'KeyV';
