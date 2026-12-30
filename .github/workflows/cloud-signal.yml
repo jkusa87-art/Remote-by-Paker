@@ -1,0 +1,33 @@
+name: Cloud signal pilot
+on:
+  pull_request:
+    paths: ['cloud-signal/**', '.github/workflows/cloud-signal.yml', 'shared/rtc.js']
+  push:
+    branches: [main]
+    paths: ['cloud-signal/**', '.github/workflows/cloud-signal.yml']
+permissions:
+  contents: read
+jobs:
+  local-pilot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test cloud-signal/tests/protocol.test.mjs
+      - name: Validate and run Workers emulator (no deployment)
+        working-directory: cloud-signal
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=wrangler@4 -- wrangler deploy --dry-run --outdir /tmp/paker-pilot-bundle
+          node tests/create-local-fixture.mjs
+          npm exec --yes --package=wrangler@4 -- wrangler dev --local --ip 127.0.0.1 --port 8793 > /tmp/paker-pilot.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; rm -f .dev.vars pilot-accounts-local-test.json' EXIT
+          for i in $(seq 1 60); do
+            if curl -sS -o /dev/null http://127.0.0.1:8793/; then break; fi
+            sleep 1
+          done
+          node tests/worker-smoke.mjs
