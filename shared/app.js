@@ -740,11 +740,11 @@
       const group = all.filter(r => Book.typeOf(r) === type); if (!group.length) return '';
       return `<details class="contact-group" data-group="${type}"${query || !bookClosed.has(type) ? ' open' : ''}><summary>${esc(groupName(type))} <small class="muted">(${group.length})</small></summary><ul class="list">${group.map(r => {const i=all.indexOf(r); return `<li><button class="rc" type="button" data-book-connect="${i}"><b>${r.fav?'★ ':''}${esc(r.owner || r.alias || r.name || R.fmtId(r.id))}</b><small>${esc([r.owner && (r.alias || r.name), R.fmtId(r.id),r.os && (OS_NAME[r.os]||r.os)].filter(Boolean).join(' · '))}${r.enc?' · 🔒':''}</small></button><button type="button" class="ibtn sm" data-book-fav="${i}" title="${T('Przypnij na górze')}">${r.fav?'★':'☆'}</button><button type="button" class="ibtn sm" data-book-edit="${i}" title="${T('Edytuj kontakt')}">✎</button><button type="button" class="ibtn sm" data-book-delete="${i}" title="${T('Usuń z listy')}">${IC.x}</button></li>`;}).join('')}</ul></details>`;
     }).join('') || `<p class="muted">${T('Brak zapisanych połączeń')}</p>`;
-    $('[data-group]',box).forEach(d => d.ontoggle=()=>{if(query)return; if(d.open)bookClosed.delete(d.dataset.group);else bookClosed.add(d.dataset.group);});
-    $('[data-book-connect]',box).forEach(b=>b.onclick=()=>openRecent(all[Number(b.dataset.bookConnect)]));
-    $('[data-book-edit]',box).forEach(b=>b.onclick=()=>editContact(all[Number(b.dataset.bookEdit)]));
-    $('[data-book-fav]',box).forEach(b=>b.onclick=()=>{const id=all[Number(b.dataset.bookFav)].id; store.set('recent',store.get('recent',[]).map(r=>r.id===id?{...r,fav:!r.fav,saved:true}:r));renderRecent();});
-    $('[data-book-delete]',box).forEach(b=>b.onclick=async()=>{const r=all[Number(b.dataset.bookDelete)];if(await modal(`<h3>${T('Usuń z listy')}?</h3><p>${esc(r.owner || r.alias || R.fmtId(r.id))}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="yes">${T('Usuń')}</button></div>`)){store.set('recent',store.get('recent',[]).filter(x=>x.id!==r.id));renderRecent();}});
+    $$('[data-group]',box).forEach(d => d.ontoggle=()=>{if(query)return; if(d.open)bookClosed.delete(d.dataset.group);else bookClosed.add(d.dataset.group);});
+    $$('[data-book-connect]',box).forEach(b=>b.onclick=()=>openRecent(all[Number(b.dataset.bookConnect)]));
+    $$('[data-book-edit]',box).forEach(b=>b.onclick=()=>editContact(all[Number(b.dataset.bookEdit)]));
+    $$('[data-book-fav]',box).forEach(b=>b.onclick=()=>{const id=all[Number(b.dataset.bookFav)].id; store.set('recent',store.get('recent',[]).map(r=>r.id===id?{...r,fav:!r.fav,saved:true}:r));renderRecent();});
+    $$('[data-book-delete]',box).forEach(b=>b.onclick=async()=>{const r=all[Number(b.dataset.bookDelete)];if(await modal(`<h3>${T('Usuń z listy')}?</h3><p>${esc(r.owner || r.alias || R.fmtId(r.id))}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="yes">${T('Usuń')}</button></div>`)){store.set('recent',store.get('recent',[]).filter(x=>x.id!==r.id));renderRecent();}});
   }
   async function editContact(r) {
     const existing = !!r, x = r || {};
@@ -943,7 +943,7 @@
     setInterval(tick, 5000); tick();
   })();
   /* zapamiętane hasło: jedno kliknięcie na liście łączy od razu */
-  const canSave = !!((desktop && window.paker.canSave && window.paker.canSave()) || (android && window.PakerAndroid.secret));
+  const canSave = !!((desktop && typeof window.paker.secret === 'function' && window.paker.canSave && window.paker.canSave()) || (android && typeof window.PakerAndroid.secret === 'function'));
   $('#saveRow').hidden = !canSave;
   async function openRecent(r) {
     $('#cId').value = R.fmtId(r.id); setPw(''); $('#cSave').checked = !!r.enc;
