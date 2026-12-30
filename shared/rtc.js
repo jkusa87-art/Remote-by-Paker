@@ -128,7 +128,7 @@
       }
     }
     publish(topic, payload) { if (!this.ready || payload.length + utf8(topic).length + 2 > MAX_SIGNAL || this.ws.bufferedAmount > MAX_BUFFER) return false; try { this.ws.send(mqPkt(0x30, [...mqStr(topic), ...payload])); return true; } catch (e) { return false; } }
-    _later() { clearTimeout(this.rt); const d = Math.min(30000, 1000 * Math.pow(2, this.retry++)); this.rt = setTimeout(() => { if (!this.closed) this.connect(); }, d); }
+    _later() { clearTimeout(this.rt); const cap = Math.min(30000, 1000 * Math.pow(2, this.retry++)); const d = Math.floor(cap / 2 + Math.random() * cap / 2); this.rt = setTimeout(() => { if (!this.closed) this.connect(); }, d); }
     close() { this.closed = true; clearInterval(this.ping); clearTimeout(this.rt); try { if (this.ws) { if (this.ws.readyState === 1) this.ws.send(new Uint8Array([0xe0, 0])); this.ws.close(); } } catch (e) { /* nic */ } }
   }
   class Signal extends Emitter {

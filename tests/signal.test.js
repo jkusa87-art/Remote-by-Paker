@@ -57,6 +57,40 @@ async function main() {
   assert.equal(sig.send(source, 'LEAVE', {}), true); await sig.qOut;
   assert.equal(fake.queue.length, 64);
   sig.close(); assert.equal(fake.queue.length, 0); assert.equal(sig._enqueue(encrypted), false);
+  // Three independent broker connections: losing one does not break the others.
+  const failover = new Signal({id, keyId: id, signal: 'wss://primary.example.test/mqtt wss://secondary.example.test/mqtt wss://third.example.test/mqtt'});
+  let opens = 0, downs = 0, deliveries = 0;
+  failover.on('open', () => opens++);
+  failover.on('down', () => downs++);
+  failover.on('msg', () => deliveries++);
+  failover.connect();
+  const sockets = failover.conns.map(b => b.ws);
+  for (const w of sockets) {
+    w.receive([0x20, 2, 0, 0]);
+    w.receive([0x90, 3, 0, 1, 0]);
+  }
+  assert.equal(opens, 1);
+  sockets[0].readyState = 3; sockets[0].onclose();
+  assert.equal(failover.open, true);
+  assert.equal(downs, 0);
+  const old = sockets[1].sent.length;
+  assert.equal(failover.send(source, 'LEAVE', {}), true);
+  await failover.qOut;
+  assert.equal(sockets[1].sent.length, old + 1);
+  assert.equal(failover.conns[0].queue.length, 1);
+  const fresh = await seal(id, JSON.stringify({...msg, i:'1122334455667788', t:Date.now()}));
+  sockets[1].receive(pub(topic, fresh));
+  sockets[2].receive(pub(topic, fresh));
+  await failover.qIn;
+  assert.equal(deliveries, 1);
+  sockets[1].readyState = 3; sockets[1].onclose();
+  assert.equal(failover.open, true);
+  sockets[2].readyState = 3; sockets[2].onclose();
+  assert.equal(failover.open, false);
+  assert.equal(downs, 1);
+  failover.close();
+  assert.equal(failover.conns.length, 0);
+  console.log('OK – awaria brokerów, aktywny zapasowy broker i deduplikacja');
   console.log('OK – limity MQTT, walidacja sygnalizacji, duplikaty, kolejki i rozłączenie');
 }
 main().catch(e => { console.error(e); process.exitCode = 1; });
