@@ -48,3 +48,5 @@ TEXTS.update({
 })
 
 TEXTS["not_running"] = dict(zip(("pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"), ["Usługa nie działa", "Service not running", "Dienst läuft nicht", "Service arrêté", "Servicio detenido", "Servizio inattivo", "Serviço parado", "Dienst gestopt", "Služba neběží", "Služba nebeží", "Служба не працює", "Служба не запущена", "Hizmet çalışmıyor", "服务未运行"]))
+TEXTS["this"] = dict(zip(("pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"), ["To urządzenie", "This device", "Dieses Gerät", "Cet appareil", "Este dispositivo", "Questo dispositivo", "Este dispositivo", "Dit apparaat", "Toto zařízení", "Toto zariadenie", "Цей пристрій", "Это устройство", "Bu cihaz", "此设备"]))
+TEXTS["access"] = dict(zip(("pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"), ["Zakres dostępu", "Access scope", "Zugriffsbereich", "Étendue de l’accès", "Alcance del acceso", "Ambito di accesso", "Âmbito do acesso", "Toegangsbereik", "Rozsah přístupu", "Rozsah prístupu", "Обсяг доступу", "Область доступа", "Erişim kapsamı", "访问范围"]))

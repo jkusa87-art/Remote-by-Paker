@@ -38,10 +38,16 @@ class Label:
         self.text = text
     def setText(self, text):
         self.text = text
+    shown = True
+    def show(self):
+        self.shown = True
+    def hide(self):
+        self.shown = False
 
 mock_module("enigma", eTimer=Timer, getDesktop=lambda _: types.SimpleNamespace(size=lambda: types.SimpleNamespace(width=lambda:1280, height=lambda:720)))
 mock_module("Components.ActionMap", ActionMap=lambda *args: args)
 mock_module("Components.Label", Label=Label)
+mock_module("Components.Pixmap", Pixmap=object)
 mock_module("Components.Language", language=types.SimpleNamespace(getLanguage=lambda:"pl_PL"))
 mock_module("Plugins.Plugin", PluginDescriptor=types.SimpleNamespace(WHERE_PLUGINMENU=1, WHERE_SESSIONSTART=2))
 mock_module("Screens.MessageBox", MessageBox=types.SimpleNamespace(TYPE_YESNO=1, TYPE_ERROR=2))
@@ -107,8 +113,24 @@ class PluginTests(unittest.TestCase):
         with patch.object(plugin.os,"readlink",return_value=plugin.AGENT):
             self.assertEqual(plugin.live_status()["state"],"on")
     def test_all_languages(self):
-        for key in ("ip","no_ip","show_pw","hide_pw","menu_lan","not_running"):
+        for key in ("ip","no_ip","show_pw","hide_pw","menu_lan","not_running","this","access"):
             self.assertEqual(set(plugin.TEXTS[key]),set(plugin.NAMES))
+    def test_screen(self):
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(self.screen.skin)
+        names = [e.get("name") for e in root if e.get("name")]
+        self.assertEqual(sorted(names), sorted(self.screen.keys() - {"actions"}))
+        for e in root:
+            x, y = map(int, e.get("position").split(","))
+            w, h = map(int, e.get("size").split(","))
+            self.assertTrue(x + w <= 1280 and y + h <= 720)
+            if e.get("pixmap"):
+                self.assertTrue(os.path.exists(e.get("pixmap")))
+        with patch.object(plugin, "live_status", return_value={"state":"on"}):
+            self.screen.refresh()
+            self.assertTrue(self.screen["dot"].shown)
+            self.screen.toggle()
+            self.assertFalse(self.screen["dot"].shown)
     def test_icon(self):
         folder = pathlib.Path(plugin.__file__).parent
         for scale, size in ((True,(300,120)),(False,(100,40))):

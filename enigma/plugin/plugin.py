@@ -12,6 +12,7 @@ import tempfile
 from enigma import eTimer, getDesktop
 from Components.ActionMap import ActionMap
 from Components.Label import Label
+from Components.Pixmap import Pixmap
 from Components.Language import language
 from Plugins.Plugin import PluginDescriptor
 from Screens.MessageBox import MessageBox
@@ -137,32 +138,48 @@ def make_timer(owner, fnc):
 class PakerRemoteScreen(Screen):
     def __init__(self, session):
         size = getDesktop(0).size()
-        k = min(1.5 if size.width() >= 1920 else 1.0, size.width() / 800.0, size.height() / 500.0)
+        k = min(size.width() / 1280.0, size.height() / 720.0)
+        bg, bar, card, line, white, muted, blue = "#000d1526", "#0013203a", "#0018263f", "#002a3a57", "#00e8eef8", "#009fb0c8", "#003b9eff"
 
         def p(*a):
-            return ",".join(str(int(x * k)) for x in a)
+            return ",".join(str(int(round(x * k))) for x in a)
 
-        def w(name, x, y, cx, cy, size, extra=""):
-            return '<widget name="%s" position="%s" size="%s" font="Regular;%s" valign="center" transparent="1" %s/>' % (name, p(x, y), p(cx, cy), p(size), extra)
-        # kolory przyciskow jak na pilocie
-        bar = '<eLabel position="%s" size="%s" backgroundColor="%s"/>'
+        def box(x, y, cx, cy, color, z=-1):
+            return '<eLabel position="%s" size="%s" backgroundColor="%s" zPosition="%d"/>' % (p(x, y), p(cx, cy), color, z)
+
+        def panel(x, y, cx, cy):   # karta z cienka ramka, jak w programie na telefon i komputer
+            return box(x, y, cx, cy, line, -2) + box(x + 1, y + 1, cx - 2, cy - 2, card) + box(x + 1, y + 50, cx - 2, 1, line, 0)
+
+        def w(name, x, y, cx, cy, size, color=white, back=card, extra=""):
+            return '<widget name="%s" position="%s" size="%s" font="Regular;%d" foregroundColor="%s" backgroundColor="%s" valign="%s" zPosition="2" %s/>' % (
+                name, p(x, y), p(cx, cy), max(10, int(round(size * k))), color, back, "top" if name in ("info", "lan") else "center", extra)
         mid = 'halign="center" '
-        self.skin = '<screen position="center,center" size="%s" title="%s">' % (p(760, 460), app_name()) + "".join((
-            w("state", 20, 10, 720, 34, 22),
-            w("idl", 20, 60, 240, 50, 22), w("id", 260, 60, 480, 50, 36),
-            w("pwl", 20, 115, 240, 50, 22), w("pw", 260, 115, 480, 50, 36),
-            w("ipl", 20, 175, 240, 40, 22), w("ip", 260, 175, 480, 40, 28),
-            w("info", 20, 220, 720, 82, 20),
-            w("lan", 20, 305, 720, 34, 20),
-            w("hint", 20, 340, 720, 24, 18),
-            w("red", 20, 385, 170, 56, 18, mid), w("green", 205, 385, 170, 56, 18, mid),
-            w("yellow", 390, 385, 170, 56, 18, mid), w("blue", 575, 385, 170, 56, 18, mid),
-            bar % (p(20, 445), p(170, 5), "#00c03030"), bar % (p(205, 445), p(170, 5), "#0030a030"),
-            bar % (p(390, 445), p(170, 5), "#00c0a020"), bar % (p(575, 445), p(170, 5), "#003060c0"),
+        icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "brand-%s.png" % ("fhd" if k >= 1.4 else "hd" if k >= 0.9 else "sd"))
+        self.skin = '<screen position="center,center" size="%s" title="%s" backgroundColor="%s" flags="wfNoBorder">' % (p(1280, 720), app_name(), bg) + "".join((
+            box(0, 0, 1280, 72, bar),
+            '<widget name="brand" position="%s" size="%s" pixmap="%s" zPosition="2" scale="1"/>' % (p(36, 10), p(52, 52), icon_path),
+            w("title", 98, 8, 800, 34, 24, white, bar), w("sub", 98, 40, 800, 24, 15, muted, bar),
+            panel(36, 96, 740, 430), box(56, 116, 12, 12, "#00f0586b", 1),
+            '<widget name="dot" position="%s" size="%s" backgroundColor="#0034c98b" font="Regular;10" zPosition="3"/>' % (p(56, 116), p(12, 12)),
+            w("this", 80, 104, 400, 36, 17, muted), w("state", 400, 104, 356, 36, 16, muted, card, 'halign="right" '),
+            w("info", 60, 164, 690, 70, 18, muted),
+            w("idl", 60, 252, 180, 70, 18, muted), w("id", 250, 252, 500, 70, 46), box(60, 330, 692, 1, line, 1),
+            w("pwl", 60, 340, 180, 70, 18, muted), w("pw", 250, 340, 500, 70, 42), box(60, 418, 692, 1, line, 1),
+            w("ipl", 60, 428, 180, 70, 18, muted), w("ip", 250, 428, 500, 70, 32),
+            panel(800, 96, 444, 430), w("side", 820, 104, 404, 36, 17, muted),
+            w("lan", 824, 170, 396, 110, 22), w("hint", 824, 300, 396, 60, 17, blue),
+            w("red", 36, 600, 296, 48, 19, white, bg, mid), w("green", 340, 600, 296, 48, 19, white, bg, mid),
+            w("yellow", 644, 600, 296, 48, 19, white, bg, mid), w("blue", 948, 600, 296, 48, 19, white, bg, mid),
+            box(36, 652, 296, 5, "#00c03030"), box(340, 652, 296, 5, "#0030a030"), box(644, 652, 296, 5, "#00c0a020"), box(948, 652, 296, 5, "#003060c0"),
         )) + "</screen>"
         Screen.__init__(self, session)
-        for n in ("state", "idl", "id", "pwl", "pw", "ipl", "ip", "info", "lan", "hint", "red", "green", "yellow", "blue"):
+        self["brand"] = Pixmap()
+        for n in ("title", "sub", "this", "side", "dot", "state", "idl", "id", "pwl", "pw", "ipl", "ip", "info", "lan", "hint", "red", "green", "yellow", "blue"):
             self[n] = Label("")
+        self["title"].setText(app_name())
+        self["sub"].setText(_("desc"))
+        self["this"].setText(_("this"))
+        self["side"].setText(_("access"))
         self["idl"].setText(_("id"))
         self["pwl"].setText(_("password"))
         self["info"].setText(_("info"))
@@ -199,6 +216,7 @@ class PakerRemoteScreen(Screen):
         else:
             state = _("ready") if s.get("state") == "on" else _("connecting")
         self["state"].setText(state)
+        (self["dot"].show if on and s.get("state") == "on" else self["dot"].hide)()   # zielona kropka przykrywa czerwona
         self["id"].setText(fmt_id(c.get("id", "")))
         password = c.get("password", "")
         self["pw"].setText(native(password) if self.revealed and password else ("************" if password else "-"))

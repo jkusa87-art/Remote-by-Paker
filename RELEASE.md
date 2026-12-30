@@ -1,9 +1,9 @@
-## Remote by Paker 1.9.9
+## Remote by Paker 1.9.10
 
-- Dekodery: po zainstalowaniu wtyczki z terminala program pyta, czy zrestartować GUI Enigma2. Klawisz T restartuje od razu, N zostawia dekoder bez zmian.
+- Dekodery: wtyczka wygląda teraz jak program na telefonie i komputerze – karta „To urządzenie” z ID, hasłem i adresem IP oraz osobna karta z zakresem dostępu.
 
 ## English
 
-- Receivers: after installing the plugin from the terminal, the app asks whether to restart the Enigma2 GUI. Press Y to restart now or N to leave it.
+- Receivers: the plugin now looks like the phone and desktop app – a “This device” card with ID, password and IP address, and a separate access scope card.
 
 Verified with automated tests; not yet verified on a physical receiver.
