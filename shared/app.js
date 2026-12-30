@@ -1331,7 +1331,7 @@
   /* ---- urządzenia w sieci drugiej osoby ----
      Każde znalezione urządzenie dostaje na tym komputerze własny adres 127.77.x.y; ruch idzie przez połączenie pomocy. */
   const lanConns = new Map(); /* klucz gniazda w procesie głównym -> numer połączenia */
-  const KIND = { enigma: T('Dekoder Enigma2'), windows: T('Komputer Windows') };
+  const KIND = { enigma: T('Dekoder Enigma2'), windows: T('Komputer Windows'), printer: T('Drukarka') };
   /* na telefonie to samo robi LanLocal.kt; adresem jest wtedy 127.0.0.1 ze stałym portem */
   const LAN = desktop ? window.paker.lan || null : android && window.PakerAndroid.lanListen ? (() => {
     const P = window.PakerAndroid, shut = (key) => P.lanFinish(key);
@@ -1456,19 +1456,27 @@
     if (l.all) await l.cl.scan(l.nets, (p) => { l.p = p; const b = $('#lanP'); if (b) b.value = p; }, (d) => { lanPut(l, d); lanDraw(c); });
     if (c.lan === l) { l.state = 'done'; lanDraw(c); }
   }
-  function lanPut(l, d) { l.devs = l.devs.filter((x) => x.ip !== d.ip).concat(d); const n = (x) => x.ip.split('.').reduce((a, b) => a * 256 + Number(b), 0); l.devs.sort((a, b) => (b.kind === 'enigma') - (a.kind === 'enigma') || n(a) - n(b)); }
+  function lanPut(l, d) { const old = l.devs.find((x) => x.ip === d.ip); if (old && old.extra && !d.extra) d.extra = old.extra; l.devs = l.devs.filter((x) => x.ip !== d.ip).concat(d); const n = (x) => x.ip.split('.').reduce((a, b) => a * 256 + Number(b), 0); l.devs.sort((a, b) => (b.kind === 'enigma') - (a.kind === 'enigma') || n(a) - n(b)); }
   function lanShow(c) {
     const l = c.lan;
     modal(`<h3>${IC.net} ${T('Urządzenia w sieci')}</h3><div id="lanTop"></div><ul class="list progs" id="lanList"></ul>
-      <form class="row" id="lanForm"><input id="lanIp" inputmode="decimal" autocomplete="off" placeholder="${T('Adres IP urządzenia')}"><button class="btn">${T('Sprawdź')}</button></form>
+      <form class="row" id="lanForm"><input id="lanIp" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="${T('Adres IP lub adres:port')}"><button class="btn">${T('Sprawdź')}</button></form>
       <label class="fl">${T('Użytkownik do SSH i FTP')}<input id="lanUser" maxlength="32" autocomplete="off" value="${esc(l.user)}"></label>
       <div class="row end"><button class="btn" id="lanAgain">${IC.refresh} ${T('Szukaj ponownie')}</button><button class="btn pri" data-close="">${T('Zamknij')}</button></div>`, (d) => {
       l.open = true; lanDraw(c);
       $('#lanUser', d).oninput = (e) => { l.user = e.target.value.trim(); };
       $('#lanAgain', d).onclick = () => lanScan(c);
       $('#lanForm', d).onsubmit = async (e) => {
-        e.preventDefault(); const ip = $('#lanIp', d).value.trim(); if (!l.cl) return;
+        e.preventDefault(); if (!l.cl) return;
+        const m = /^(?:https?:\/\/)?([\d.]+)(?::(\d{1,5}))?(?:\/.*)?$/i.exec($('#lanIp', d).value.trim()), ip = m ? m[1] : '', port = m && m[2] ? Number(m[2]) : 0;
         if (!N.allowed(ip, l.nets) && !(l.self && l.nets.some((n) => n.ip === ip))) { toast(T('Ten adres jest spoza sieci drugiej osoby.'), 4000); return; }
+        if (m[2]) {
+          const kind = port > 0 && port < 65536 ? await l.cl.port(ip, port) : null;
+          if (!kind) { toast(T('Port {p} nie odpowiada.', { p: m[2] }), 4000); return; }
+          if (c.lan !== l) return;
+          const dev = l.devs.find((x) => x.ip === ip) || { ip, ports: [], alive: true };
+          dev.extra = (dev.extra || []).filter((x) => x.port !== port).concat({ port, kind }); lanPut(l, dev); lanDraw(c); return;
+        }
         const dev = await l.cl.inspect(ip);
         if (!dev.alive) { toast(T('To urządzenie nie odpowiada.'), 4000); return; }
         lanPut(l, dev); lanDraw(c);
@@ -1483,8 +1491,11 @@
     const win = desktop && window.paker.platform() === 'win32';
     ul.innerHTML = l.devs.map((d, i) => {
       const has = (p) => d.ports.includes(p), b = [], add = (k, p, t) => b.push(`<button class="btn sm" data-i="${i}" data-k="${k}" data-p="${p}">${t}</button>`);
-      const web = [80, 8080, 5000].find(has), tls = [443, 8443].find(has);
+      const cam = d.cam, free = (p) => has(p) && !(cam && cam.port === p), web = N.WEB.find(free), tls = N.TLS.find(free);
       if (web) add('http', web, T('Panel WWW')); else if (tls && desktop) add('https', tls, T('Panel WWW'));
+      if (cam && (!cam.tls || desktop)) add(cam.tls ? 'https' : 'http', cam.port, esc(cam.name));
+      for (const p of N.WEB) if (p !== web && free(p)) add('http', p, 'WWW :' + p);
+      for (const x of d.extra || []) if (!b.some((s) => s.includes(`data-p="${x.port}"`)) && (desktop || x.kind === 'http' || x.kind === 'addr')) add(x.kind, x.port, ':' + x.port);
       if (android && !b.length) b.push(`<small class="muted">${T('tylko na komputerze')}</small>`);
       if (desktop) {
       if (has(22)) add('ssh', 22, T('Terminal'));
@@ -1499,9 +1510,9 @@
   }
   async function lanOpen(c, d, kind, port, win) {
     const io = LAN; c.lan.title = d.name || d.ip;
-    /* wszystkie porty urządzenia naraz – panel dekodera odsyła np. do podglądu kanału na 8001 */
-    if (desktop) for (const p of new Set(d.ports.concat(d.kind === 'enigma' ? [8001, 8002] : []))) if (p !== port) await io.listen(d.ip, p);
+    /* wszystkie używane porty naraz – panel dekodera odsyła np. do podglądu kanału na 8001 i do OSCama */
     const r = await io.listen(d.ip, port);
+    if (desktop) await io.spare(d.ip, Array.from(new Set(d.ports.concat(d.links || [], d.cam ? d.cam.port : [], (d.extra || []).map((x) => x.port), N.COMMON))).filter((p) => p !== port));
     if (!r) { toast(T('Nie udało się otworzyć połączenia.'), 4000); return; }
     const user = c.lan && c.lan.user || 'root';
     if (kind === 'ssh' || kind === 'telnet') { openTerm({ host: r.at, port: r.port, proto: kind, user, alias: cAlias(c, d) + (port === 22 ? '' : ':' + port), title: d.name || d.ip, sub: d.ip, own: c, box: d.kind === 'enigma' && !isBox(c) }); return; }

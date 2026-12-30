@@ -310,6 +310,7 @@ const lan = new Lan((type, key, v) => { if (win && !win.isDestroyed()) win.webCo
 const LAN_OPS = ['connect', 'write', 'deliver', 'ack', 'close', 'finish', 'stopLocal'];
 ipcMain.on('lan', (e, op, ...a) => { if (LAN_OPS.includes(op)) lan[op](...a); });
 ipcMain.handle('lanListen', (e, host, port) => lan.listen(String(host), Number(port)).catch(() => null));
+ipcMain.handle('lanSpare', async (e, host, ports) => { await Promise.all((Array.isArray(ports) ? ports : []).slice(0, 400).map((p) => lan.listen(String(host), Number(p), true).catch(() => null))); });
 /* otwiera lokalny adres tunelu w odpowiednim programie; false = tego systemu nie obsługujemy, interfejs pokaże adres */
 const run = (r) => new Promise((res) => {
   if (!r) { res(false); return; }

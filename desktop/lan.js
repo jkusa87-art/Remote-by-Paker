@@ -63,19 +63,21 @@ class Lan {
       srv.listen(want, at, () => res({ srv, at, port: srv.address().port }));
     });
   }
-  async listen(host, port) {
+  /* soft: port otwierany na zapas – tylko pod swoim numerem; null, gdy na tym komputerze jest zajęty */
+  async listen(host, port, soft) {
     const id = host + ':' + port;
-    if (this.servers.has(id)) { const r = await this.servers.get(id); return { at: r.at, port: r.port }; }
+    if (this.servers.has(id)) { const r = await this.servers.get(id).catch(() => null); if (r) return { at: r.at, port: r.port }; if (soft) return null; }
     const p = (async () => {
       const oct = host.split('.'), nice = `127.77.${oct[2]}.${oct[3]}`;
+      if (soft) { const s = port !== 3389 && await this._server(host, port, nice, port); if (!s) throw new Error('listen'); return s; }
       /* ten sam numer portu, gdy się da – dzięki temu działają też odnośniki tworzone przez samo urządzenie */
       const r = (port !== 3389 && await this._server(host, port, nice, port)) || await this._server(host, port, nice, port + 20000 < 65536 ? port + 20000 : 0)
         || await this._server(host, port, nice, 0) || await this._server(host, port, '127.0.0.1', 0);
       if (!r) throw new Error('listen');
       return r;
     })();
-    this.servers.set(id, p); p.catch(() => this.servers.delete(id));
-    const r = await p; return { at: r.at, port: r.port };
+    this.servers.set(id, p); p.catch(() => { if (this.servers.get(id) === p) this.servers.delete(id); });
+    const r = await (soft ? p.catch(() => null) : p); return r && { at: r.at, port: r.port };
   }
   /* FTP: serwer podaje osobny port na dane – otwieramy go lokalnie i podmieniamy w odpowiedzi */
   _ftp(key, c, host, at) {

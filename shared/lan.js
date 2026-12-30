@@ -82,14 +82,14 @@
         const id = this.open(host, port, { open: () => { clearTimeout(t); this.close(id); res('open'); }, close: (r) => { clearTimeout(t); res(r); } });
       });
     }
-    http(host, port, path) {
+    http(host, port, path, max) {
       return new Promise((res) => {
         const parts = []; let got = 0, done = false;
         const end = () => { if (done) return; done = true; clearTimeout(t); this.close(id); const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } res(dec.decode(all)); };
         const t = setTimeout(end, 6000);
         const id = this.open(host, port, {
           open: () => this.write(id, enc.encode(`GET ${path} HTTP/1.0\r\nHost: ${host}\r\nConnection: close\r\n\r\n`)),
-          data: (u) => { parts.push(u.slice()); got += u.length; if (got > 65536) end(); }, close: end,
+          data: (u) => { parts.push(u.slice()); got += u.length; if (got > (max || 65536)) end(); }, close: end,
         });
       });
     }
@@ -111,8 +111,35 @@
         if (/open\s?webif|enigma/i.test(r)) d.kind = 'enigma';
       }
       if (!d.kind && d.ports.includes(8001) && d.ports.includes(80)) d.kind = 'enigma';
+      if (!d.kind && d.ports.includes(9100)) d.kind = 'printer';
       if (!d.kind && (d.ports.includes(3389) || d.ports.includes(445))) d.kind = 'windows';
+      await this.findCam(d);
       return d;
+    }
+    /* Panel OSCam/NCam: numer portu ustawia się w jego konfiguracji, więc najpierw pytamy OpenWebif (ma do niego odnośnik),
+       a gdy jest zamknięty hasłem albo starszy – sprawdzamy porty spotykane w różnych systemach dekoderów. */
+    async findCam(d) {
+      if (d.kind === 'enigma' && d.ports.includes(80)) {
+        const l = links(await this.http(d.ip, 80, '/', 512 * 1024), d.ip); d.links = l.map((x) => x.port);
+        const c = l.find((x) => CAM.test(x.text)); if (c) { d.cam = { name: camName(c.text), port: c.port, tls: c.tls }; return; }
+      }
+      for (const p of CAMS) {
+        if (!d.ports.includes(p) && (PORTS.includes(p) || d.kind !== 'enigma' || await this.probe(d.ip, p) !== 'open')) continue;
+        const r = await this.http(d.ip, p, '/'), t = (/<title[^>]*>([^<]{1,200})/i.exec(r) || [])[1] || '';
+        if (CAM.test(t) || /^server:\s*webserver\/1\.0/im.test(r)) { d.cam = { name: CAM.test(t) ? camName(t) : p === 8181 ? 'NCam' : 'OSCam', port: p, tls: false }; return; }
+      }
+    }
+    /* port wpisany ręcznie: czym go otworzyć; null = nie odpowiada */
+    async port(ip, p) {
+      if (await this.probe(ip, p) !== 'open') return null;
+      if (KNOWN[p]) return KNOWN[p];
+      if (TLS.includes(p)) return 'https';
+      if (WEB.includes(p)) return 'http';
+      /* surowe porty drukarek wydrukowałyby nasze zapytanie, a sterowniki (Modbus) mogłyby je źle zrozumieć */
+      if (p === 515 || p === 502 || (p >= 9100 && p <= 9109)) return 'addr';
+      const r = await this.http(ip, p, '/');
+      if (/^HTTP\/\d/.test(r)) return /^HTTP\/\S+ 400/.test(r) && /https/i.test(r) ? 'https' : 'http';
+      return /^SSH-/.test(r) ? 'ssh' : 'addr';
     }
     async inspect(ip) {
       const d = { ip, ports: [], alive: false };
@@ -123,7 +150,7 @@
     async scan(nets, onProgress, onDevice) {
       const list = Array.from(new Set([].concat(...(nets || []).slice(0, 3).map(hosts))));
       let n = 0, chain = Promise.resolve();
-      await this.pool(list, 28, async (ip) => {
+      await this.pool(list, 24, async (ip) => {
         const r = await Promise.all([this.probe(ip, 80), this.probe(ip, 445)]);
         /* odpowiedź lub odmowa = urządzenie jest; szczegóły sprawdzamy od razu, po jednym, żeby zmieścić się w limicie połączeń */
         if (r.some((x) => x === 'open' || x === 'refused')) chain = chain.then(async () => { const d = await this.inspect(ip); if (!this.dead && d.ports.length) onDevice(d); });
@@ -133,7 +160,29 @@
       onProgress(1);
     }
   }
-  const PORTS = [80, 443, 21, 22, 23, 445, 554, 3389, 5000, 5900, 8001, 8002, 8080, 8443];
+  /* Sprawdzane przy szukaniu urządzeń. Razem z szukaniem (24 × 2 połączenia) musi się zmieścić w MAX_CONN. */
+  const PORTS = [80, 443, 21, 22, 23, 445, 554, 631, 3389, 5000, 5001, 5900, 8001, 8002, 8080, 8081, 8123, 8443, 8888, 9100];
+  /* OSCam 8888, 83 i 8081 (paczki OpenATV i OpenPLi), NCam 8181, CCcam 16001 */
+  const CAMS = [8888, 83, 8081, 8181, 16001], CAM = /oscam|ncam|cccam/i;
+  const camName = (s) => ({ oscam: 'OSCam', ncam: 'NCam', cccam: 'CCcam' }[CAM.exec(s)[0].toLowerCase()]);
+  const WEB = [80, 8080, 5000, 8123, 8081, 8888, 631, 81, 82, 83, 88, 3000, 8000, 8008, 8088, 8181, 8880, 9000, 9090, 16001];
+  const TLS = [443, 8443, 5001, 4443, 7443, 8006, 9443, 10443];
+  const KNOWN = { 21: 'ftp', 22: 'ssh', 23: 'telnet', 2222: 'ssh', 2323: 'telnet', 3389: 'rdp', 5900: 'addr' };
+  const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  /* Porty otwierane od razu po kliknięciu urządzenia, bez sprawdzania, czy coś tam jest: panele, dekodery, komputery, NAS, drukarki, kamery, bazy, automatyka.
+     Dzięki temu działają odnośniki na stronach urządzenia. Każdy inny port można wpisać ręcznie (adres:port). */
+  const COMMON = Array.from(new Set([].concat(PORTS, CAMS, WEB, TLS, Object.keys(KNOWN).map(Number), span(81, 90), span(3000, 3003), span(5000, 5010), span(5900, 5910), span(8000, 8020), span(8080, 8100), span(8443, 8445), span(9000, 9010), span(9090, 9103),
+    [25, 53, 110, 111, 135, 139, 143, 280, 389, 465, 502, 515, 548, 587, 591, 636, 800, 808, 873, 880, 888, 988, 990, 993, 995,
+      1080, 1194, 1400, 1433, 1521, 1723, 1880, 1883, 1935, 1984, 2000, 2049, 2080, 2082, 2083, 2086, 2087, 2121, 2375, 3128, 3260, 3306, 3388, 3390, 3689,
+      4000, 4040, 4200, 4711, 5080, 5173, 5222, 5353, 5357, 5432, 5555, 5601, 5666, 5800, 5801, 5938, 5985, 5986, 6000, 6052, 6053, 6080, 6379, 6789,
+      7000, 7001, 7070, 7080, 7878, 8030, 8042, 8060, 8069, 8112, 8118, 8161, 8200, 8222, 8291, 8333, 8384, 8500, 8554, 8555, 8581, 8686, 8728, 8729, 8765, 8787, 8800, 8834, 8843, 8883, 8889, 8899, 8920, 8971, 8989,
+      9080, 9117, 9191, 9392, 9696, 9876, 9981, 9982, 9999, 10000, 10001, 12000, 15050, 16002, 17000, 18080, 19999, 27017, 32400, 34567, 37777, 49152, 50000, 50001]))).sort((a, b) => a - b);
+  /* odnośniki strony do innych portów tego samego urządzenia */
+  function links(html, ip) {
+    const out = [], re = /<a\b[^>]*\bhref\s*=\s*["']?(https?):\/\/([\d.]+):(\d{1,5})(?!\d)[^>]*>([\s\S]{0,300}?)<\/a>/gi;
+    for (let m; (m = re.exec(html)) && out.length < 50;) if (m[2] === ip && +m[3] > 0 && +m[3] < 65536) out.push({ port: +m[3], tls: m[1].toLowerCase() === 'https', text: m[4].replace(/<[^>]*>/g, ' ') });
+    return out;
+  }
 
   /* ---------- strona udostępniająca na komputerze; gniazda TCP trzyma proces główny (desktop/lan.js) ---------- */
   class Server extends Mux {
@@ -165,5 +214,5 @@
     destroy() { if (this.dead) return; for (const id of this.ids) this.io.close(this._key(id)); this.ids.clear(); this.dead = true; try { this.dc.close(); } catch (e) { /* nic */ } }
   }
 
-  return { Client, Server, frame, parse, allowed, hosts, isPrivate, inNet, PORTS, CHUNK, WINDOW, MAX_CONN };
+  return { Client, Server, frame, parse, allowed, hosts, isPrivate, inNet, links, PORTS, CAMS, WEB, TLS, KNOWN, COMMON, CHUNK, WINDOW, MAX_CONN };
 });

@@ -28,12 +28,16 @@ async function main() {
     if (q.url === '/api/about') r.end('{"info": {"brand": "Zgemma", "model": "H9S", "boxtype": "h9", "enigmaver": "2026-01-01"}}');
     else if (q.url === '/big') r.end(big);
     else if (q.method === 'POST') { const h = crypto.createHash('sha256'); q.on('data', (d) => h.update(d)); q.on('end', () => r.end(h.digest('hex'))); }
-    else r.end('<title>Open Webif</title>' + q.headers.host);
+    else r.end('<title>Open Webif</title>' + q.headers.host + `<ul><li><a href="http://${q.headers.host}:18888" target='_blank'>OSCam Webinterface</a></li><li><a class="lmc" href="ajax/at">AutoTimer</a></li></ul>`);
   }).listen(80, ip);
   const ftp = net.createServer((s) => { s.write('220 hi\r\n'); s.on('data', (d) => {
     const pasv = /PASV/.test(d), data = net.createServer((x) => { x.end('LISTING'); data.close(); });
     data.listen(0, ip, () => { const p = data.address().port; s.write(pasv ? `227 Entering Passive Mode (${ip.replace(/\./g, ',')},${p >> 8},${p & 255}).\r\n` : `229 Entering Extended Passive Mode (|||${p}|)\r\n`); });
   }); s.on('error', () => {}); }).listen(21, ip);
+  /* OSCam na nietypowym porcie, usługa WWW na nieznanym porcie i drukarka, do której nie wolno nic wysłać */
+  const cam = http.createServer((q, r) => { r.setHeader('Server', 'webserver/1.0'); r.end('<title>OSCAM 1.20</title>'); }).listen(18888, ip);
+  const web2 = http.createServer((q, r) => r.end('ok')).listen(23456, ip);
+  let printed = 0; const raw = net.createServer((s) => { s.on('data', (x) => { printed += x.length; }); s.on('error', () => {}); }).listen(9100, ip);
   await wait(200);
 
   const a = new Dc(), b = new Dc(); let allow = true, srv, hostLan;
@@ -61,6 +65,15 @@ async function main() {
   const d = await cl.inspect(ip);
   assert.equal(d.kind, 'enigma'); assert.equal(d.name, 'Zgemma H9S'); assert.ok(d.ports.includes(21) && d.ports.includes(80));
 
+  assert.deepEqual(d.cam, { name: 'OSCam', port: 18888, tls: false }); assert.deepEqual(d.links, [18888]);
+  assert.equal(await cl.port(ip, 23456), 'http'); assert.equal(await cl.port(ip, 9100), 'addr'); assert.equal(await cl.port(ip, 23457), null); assert.equal(printed, 0);
+  /* bez odnośnika (hasło na OpenWebif): OSCam znaleziony po porcie */
+  for (const p of [8888, 83, 8181]) {
+    const s = http.createServer((q, r) => { r.statusCode = 401; r.setHeader('Server', 'webserver/1.0'); r.end(); }).listen(p, ip); await wait(50);
+    const x = { ip, ports: L.PORTS.includes(p) ? [p] : [], kind: 'enigma' }; await cl.findCam(x); assert.equal(x.cam && x.cam.port, p); await new Promise((q) => s.close(q));
+  }
+  assert.deepEqual(L.links('<a href="https://10.0.0.2:88/x"><i>a</i> NCam</a><a href="http://10.0.0.3:99">b</a>', '10.0.0.2').map((x) => [x.port, x.tls, x.text.trim()]), [[88, true, 'a  NCam']]);
+
   const w = await io.listen(ip, 80);
   assert.match(w.at, /^127\./);
   assert.match(String(await get({ host: w.at, port: w.port, path: '/' })), /Open Webif/);
@@ -71,6 +84,18 @@ async function main() {
   const up = await new Promise((res, rej) => { const q = http.request({ host: w.at, port: w.port, method: 'POST', path: '/up' }, (r) => { let s = ''; r.on('data', (x) => s += x); r.on('end', () => res(s)); }); q.on('error', rej); q.end(big); });
   assert.equal(up, crypto.createHash('sha256').update(big).digest('hex'));
   const ms = Date.now() - t0;
+
+  /* wszystkie popularne porty naraz: ten sam numer, więc odnośniki ze stron urządzenia działają */
+  const t1 = Date.now(), spare = await Promise.all(L.COMMON.concat(18888).map((p) => io.listen(ip, p, true)));
+  const open = spare.filter(Boolean).length; assert.ok(open > 200, String(open)); assert.ok(spare.every((x) => !x || x.at === w.at));
+  const c1 = await io.listen(ip, 18888); assert.equal(c1.port, 18888);
+  assert.match(String(await get({ host: c1.at, port: c1.port, path: '/' })), /OSCAM/);
+  await assert.rejects(get({ host: w.at, port: 8123, path: '/' }));
+  /* port zajęty na tym komputerze: na zapas – nic, na życzenie – inny numer */
+  const busy = net.createServer().listen(23456, w.at); await wait(50);
+  assert.equal(await io.listen(ip, 23456, true), null); const alt = await io.listen(ip, 23456); assert.notEqual(alt.port, 23456);
+  assert.equal(String(await get({ host: alt.at, port: alt.port, path: '/' })), 'ok'); busy.close();
+  console.log(`${open} portów otwartych w ${Date.now() - t1} ms`);
 
   const f = await io.listen(ip, 21);
   for (const cmd of ['PASV', 'EPSV']) {
@@ -96,7 +121,7 @@ async function main() {
   assert.equal(ids.size, 0); if (hostLan) assert.equal(hostLan.socks.size, 0);
   io.stopAll(); await wait(50);
   await assert.rejects(get({ host: w.at, port: w.port, path: '/' }));
-  web.close(); ftp.close();
-  console.log(`OK – urządzenia w sieci: zakres adresów, dekoder, 48 MB w ${ms} ms, FTP, cofnięcie zgody i rozłączenie`);
+  web.close(); ftp.close(); cam.close(); web2.close(); raw.close();
+  console.log(`OK – urządzenia w sieci: zakres adresów, dekoder, OSCam, dowolne porty, 48 MB w ${ms} ms, FTP, cofnięcie zgody i rozłączenie`);
 }
 main().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });

@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('paker', {
     finish: (key) => ipcRenderer.send('lan', 'finish', key),
     stopLocal: () => ipcRenderer.send('lan', 'stopLocal'),
     listen: (host, port) => ipcRenderer.invoke('lanListen', host, port),
+    spare: (host, ports) => ipcRenderer.invoke('lanSpare', host, ports),
     run: (kind, at, port, user) => ipcRenderer.invoke('lanRun', kind, at, port, user),
     on: (cb) => ipcRenderer.on('lan', (e, type, key, v) => cb(type, key, v)),
   },
