@@ -240,3 +240,6 @@ body.inview #app>header,body.interm #app>header{display:none!important}
 .fname b,.fname small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fbar{height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}.fbar i{display:block;height:100%;background:var(--acc);transition:width .15s}
 #jnIn{text-transform:none;margin-top:10px}
+
+/* Address book */
+.contacts-head{align-items:center;margin-top:12px}.contacts-head h3{margin:0}.contact-group{margin:7px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden}.contact-group summary{padding:9px 10px;cursor:pointer;font-weight:600}.contact-group .list{margin:0}.contact-group .list li{padding-left:8px;padding-right:5px}.contact-group .rc{min-width:0}.contact-group .rc small{overflow-wrap:anywhere}#bookSearch{margin-top:8px;width:100%}#contactForm textarea{width:100%;resize:vertical;font:inherit}

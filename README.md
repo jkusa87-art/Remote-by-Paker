@@ -154,3 +154,6 @@ Tag `vX.Y.Z` (albo gałąź `wydaj-vX.Y.Z`) uruchamia workflow `Release`: `Remot
 
 ## Licencja
 GNU GPL v3 — zob. `LICENSE.txt`. Autor: pakersoft.com.
+
+
+**Książka połączeń:** zapisz ID z własnym użytkownikiem, nazwą urządzenia, typem sprzętu i uwagami. Kontakty są lokalne, przeszukiwalne i uporządkowane w rozwijane grupy; nie znikają przy ograniczaniu historii do 50 ostatnich połączeń. Hasło jest opcjonalne i zapisywane tylko przez dotychczasowe szyfrowanie systemowe (Windows/macOS/Linux z bezpiecznym magazynem i Android); w przeglądarce bez takiego magazynu nie zapisujemy haseł. Dane nie są synchronizowane do chmury. Możesz edytować kontakt albo usunąć zapisane hasło.
