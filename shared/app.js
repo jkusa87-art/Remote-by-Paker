@@ -127,6 +127,9 @@
         </form>
         <button class="btn wide" id="filesBtn" type="button" hidden></button>
         <button class="btn wide" id="termBtn" type="button" hidden>${IC.term} ${T('Terminal SSH i Telnet')}</button>
+        <div class="row contacts-head"><h3>${T('Zapisane połączenia')}</h3><span class="sp"></span><button class="btn sm" type="button" id="bookAdd">${T('Dodaj kontakt')}</button></div>
+        <input id="bookSearch" type="search" placeholder="${T('Szukaj kontaktu')}" aria-label="${T('Szukaj kontaktu')}" autocomplete="off">
+        <div id="book"></div>
         <h3>${T('Ostatnie połączenia')}</h3>
         <ul class="list" id="recent"></ul>
         <button class="more" id="recentMore" hidden></button>
@@ -728,9 +731,38 @@
   $('#cId').addEventListener('input', (e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 9); e.target.value = R.fmtId(v); });
 
   const canPin = () => !!(android && window.PakerAndroid.canPin && window.PakerAndroid.canPin());
+  const Book = window.PakerContacts;
+  const bookClosed = new Set();
+  const groupName = (type) => ({computer:T('Komputery'),enigma2:T('Dekodery Enigma2'),phone:T('Telefony i tablety'),tv:T('Telewizory'),homeassistant:'Home Assistant',other:T('Inne urządzenia')})[type];
+  function renderContacts() {
+    const box = $('#book'), query = $('#bookSearch').value, all = Book.search(store.get('recent', []),query);
+    box.innerHTML = Book.TYPES.map(type => {
+      const group = all.filter(r => Book.typeOf(r) === type); if (!group.length) return '';
+      return `<details class="contact-group" data-group="${type}"${query || !bookClosed.has(type) ? ' open' : ''}><summary>${esc(groupName(type))} <small class="muted">(${group.length})</small></summary><ul class="list">${group.map(r => {const i=all.indexOf(r); return `<li><button class="rc" type="button" data-book-connect="${i}"><b>${r.fav?'★ ':''}${esc(r.owner || r.alias || r.name || R.fmtId(r.id))}</b><small>${esc([r.owner && (r.alias || r.name), R.fmtId(r.id),r.os && (OS_NAME[r.os]||r.os)].filter(Boolean).join(' · '))}${r.enc?' · 🔒':''}</small></button><button type="button" class="ibtn sm" data-book-fav="${i}" title="${T('Przypnij na górze')}">${r.fav?'★':'☆'}</button><button type="button" class="ibtn sm" data-book-edit="${i}" title="${T('Edytuj kontakt')}">✎</button><button type="button" class="ibtn sm" data-book-delete="${i}" title="${T('Usuń z listy')}">${IC.x}</button></li>`;}).join('')}</ul></details>`;
+    }).join('') || `<p class="muted">${T('Brak zapisanych połączeń')}</p>`;
+    $$('[data-group]',box).forEach(d => d.ontoggle=()=>{if(query)return; if(d.open)bookClosed.delete(d.dataset.group);else bookClosed.add(d.dataset.group);});
+    $$('[data-book-connect]',box).forEach(b=>b.onclick=()=>openRecent(all[Number(b.dataset.bookConnect)]));
+    $$('[data-book-edit]',box).forEach(b=>b.onclick=()=>editContact(all[Number(b.dataset.bookEdit)]));
+    $$('[data-book-fav]',box).forEach(b=>b.onclick=()=>{const id=all[Number(b.dataset.bookFav)].id; store.set('recent',store.get('recent',[]).map(r=>r.id===id?{...r,fav:!r.fav,saved:true}:r));renderRecent();});
+    $$('[data-book-delete]',box).forEach(b=>b.onclick=async()=>{const r=all[Number(b.dataset.bookDelete)];if(await modal(`<h3>${T('Usuń z listy')}?</h3><p>${esc(r.owner || r.alias || R.fmtId(r.id))}</p><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="yes">${T('Usuń')}</button></div>`)){store.set('recent',store.get('recent',[]).filter(x=>x.id!==r.id));renderRecent();}});
+  }
+  async function editContact(r) {
+    const existing = !!r, x = r || {};
+    const form = await modal(`<h3>${existing?T('Edytuj kontakt'):T('Dodaj kontakt')}</h3><form id="contactForm" autocomplete="off"><label class="fl">${T('ID drugiego urządzenia')}<input id="bookId" value="${esc(x.id?R.fmtId(x.id):'')}" inputmode="numeric" maxlength="11" required ${existing?'readonly':''}></label><label class="fl">${T('Użytkownik')}<input id="bookOwner" maxlength="60" value="${esc(x.owner||'')}"></label><label class="fl">${T('Nazwa urządzenia')}<input id="bookAlias" maxlength="60" value="${esc(x.alias||x.name||'')}"></label><label class="fl">${T('Rodzaj urządzenia')}<select id="bookType">${Book.TYPES.map(t=>`<option value="${t}"${t===Book.typeOf(x)?' selected':''}>${esc(groupName(t))}</option>`).join('')}</select></label><label class="fl">${T('Uwagi')}<textarea id="bookNotes" maxlength="200" rows="2">${esc(x.notes||'')}</textarea></label>${canSave?`<label class="fl">${T('Hasło')}<input id="bookPassword" type="password" data-eye="masked" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="128" placeholder="${x.enc?'••••••••':''}"></label>${x.enc?`<label class="chk"><input id="bookForget" type="checkbox">${T('Usuń zapisane hasło')}</label>`:''}<small class="muted">${T('Zapamiętaj hasło na tym urządzeniu')}</small>`:''}<div class="row end"><button type="button" class="btn" data-close="">${T('Anuluj')}</button><button type="submit" class="btn pri">${T('Zapisz')}</button></div></form>`,(d,close)=>{
+      $('#contactForm',d).onsubmit=e=>{e.preventDefault(); const id=Book.idOf($('#bookId',d).value); if(!Book.validId(id)){ $('#bookId',d).setCustomValidity(T('Nieprawidłowy identyfikator'));$('#bookId',d).reportValidity();return;} close({id,owner:$('#bookOwner',d).value,alias:$('#bookAlias',d).value,type:$('#bookType',d).value,notes:$('#bookNotes',d).value,pw:$('#bookPassword',d)?.value||'',forget:!!$('#bookForget',d)?.checked});};
+      $('#bookId',d).oninput=e=>e.target.setCustomValidity('');
+    });
+    if(!form)return;
+    let encrypted;
+    try { if(form.pw){ if(!canSave)throw Error('storage'); encrypted=await acctSecret('enc',form.pw); if(!encrypted)throw Error('storage'); }else if(form.forget)encrypted=null; } catch { info(T('Hasło'),T('Nie udało się bezpiecznie zapisać hasła'));return; }
+    finally{delete form.pw;}
+    try { store.set('recent',Book.upsert(store.get('recent',[]),form,encrypted,existing?x.id:undefined));renderRecent(); } catch { info(T('Dodaj kontakt'),T('Nieprawidłowy identyfikator lub urządzenie jest już zapisane')); }
+  }
+  $('#bookAdd').onclick=()=>editContact(null);
+  $('#bookSearch').oninput=renderContacts;
   let recentOpen = false;
   function renderRecent() {
-    const list = store.get('recent', []).slice().sort((x, y) => (y.fav ? 1 : 0) - (x.fav ? 1 : 0)); const ul = $('#recent');
+    const list = store.get('recent', []).filter(r=>!!r.t).slice().sort((x, y) => (y.fav ? 1 : 0) - (x.fav ? 1 : 0)); const ul = $('#recent');
     const shown = recentOpen ? list : list.slice(0, 3);
     ul.innerHTML = shown.length ? shown.map((r, i) => `<li><button class="rc" data-i="${i}"><b>${r.fav ? '★ ' : ''}${esc(r.alias || r.name || R.fmtId(r.id))}</b><small>${esc(R.fmtId(r.id))}${r.os ? ' · ' + esc(OS_NAME[r.os] || r.os) : ''}</small></button><button class="ibtn sm" data-fav="${i}" title="${T('Przypnij na górze')}">${r.fav ? '★' : '☆'}</button>${r.os === 'homeassistant' && canPin() ? `<button class="ibtn sm" data-pin="${i}" title="${T('Dodaj ikonę na ekran telefonu')}">${IC.home}</button>` : ''}<button class="ibtn sm" data-ren="${i}" title="${T('Zmień nazwę')}">✎</button><button class="ibtn sm" data-del="${i}" title="${T('Usuń z listy')}">${IC.x}</button></li>`).join('') : `<li class="empty muted">${T('Tu pojawią się urządzenia, z którymi się łączysz.')}</li>`;
     const more = $('#recentMore'); more.hidden = list.length <= 3; more.textContent = recentOpen ? T('Pokaż mniej') : T('Pokaż więcej');
@@ -738,16 +770,9 @@
     const save = () => store.set('recent', store.get('recent', []).map((x) => { const y = list.find((q) => q.id === x.id); return y || x; }));
     $$('[data-fav]', ul).forEach((b) => b.onclick = () => { const r = shown[Number(b.dataset.fav)]; r.fav = !r.fav; save(); renderRecent(); });
     $$('[data-pin]', ul).forEach((b) => b.onclick = () => { const r = shown[Number(b.dataset.pin)]; window.PakerAndroid.homePin(r.id, r.alias || r.name || 'Home Assistant'); });
-    $$('[data-ren]', ul).forEach((b) => b.onclick = async () => {
-      const r = shown[Number(b.dataset.ren)];
-      let nv = null;
-      const v = await modal(`<h3>${T('Zmień nazwę')}</h3><input id="rnIn" maxlength="40" value="${esc(r.alias || r.name || '')}" autofocus><div class="row end"><button class="btn" data-close="">${T('Anuluj')}</button><button class="btn pri" data-close="1">OK</button></div>`, (d) => {
-        d.addEventListener('click', (e) => { if (e.target.closest('.pri')) nv = $('#rnIn', d).value.trim(); }, true);
-        $('#rnIn', d).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('.pri', d).click(); } };
-      });
-      if (v && nv !== null) { r.alias = nv || undefined; save(); renderRecent(); }
-    });
-    $$('[data-del]', ul).forEach((b) => b.onclick = () => { const r = shown[Number(b.dataset.del)]; store.set('recent', store.get('recent', []).filter((x) => x.id !== r.id)); renderRecent(); });
+    $$('[data-ren]', ul).forEach(b=>b.onclick=()=>editContact(shown[Number(b.dataset.ren)]));
+    $$('[data-del]', ul).forEach(b=>b.onclick=()=>{const r=shown[Number(b.dataset.del)];store.set('recent',store.get('recent',[]).flatMap(x=>x.id!==r.id?[x]:Book.isContact(x)?[{...x,t:0}]:[]));renderRecent();});
+    renderContacts();
   }
   $('#recentMore').onclick = () => { recentOpen = !recentOpen; renderRecent(); };
   renderRecent();
@@ -918,23 +943,23 @@
     setInterval(tick, 5000); tick();
   })();
   /* zapamiętane hasło: jedno kliknięcie na liście łączy od razu */
-  const canSave = !!((desktop && window.paker.canSave && window.paker.canSave()) || (android && window.PakerAndroid.secret));
+  const canSave = !!((desktop && typeof window.paker.secret === 'function' && window.paker.canSave && window.paker.canSave()) || (android && typeof window.PakerAndroid.secret === 'function'));
   $('#saveRow').hidden = !canSave;
   async function openRecent(r) {
     $('#cId').value = R.fmtId(r.id); setPw(''); $('#cSave').checked = !!r.enc;
-    const pw = r.enc && canSave ? await acctSecret('dec', r.enc) : '';
+    let pw=''; try { if(r.enc && canSave)pw=await acctSecret('dec',r.enc); } catch { /* do not reveal or overwrite saved ciphertext */ }
     if (pw) connectTo(r.id, pw, /^(enigma2|homeassistant)$/.test(r.os) ? 3 : cfg.want || 2, true); else $('#cPw').focus();
   }
   async function keepPassword(id, pw, keep) {
-    const enc = keep && canSave ? await acctSecret('enc', pw) : '';
+    // A runtime without secure storage must never remove previously sealed credentials.
+    if(!canSave)return;
+    let enc=''; if(keep && canSave){try{enc=await acctSecret('enc',pw);}catch{return;}if(!enc)return;}
     const list = store.get('recent', []), r = list.find((x) => x.id === id); if (!r) return;
     if (enc) r.enc = enc; else delete r.enc;
     store.set('recent', list); renderRecent();
   }
   function remember(id, name, os) {
-    const list = store.get('recent', []).filter((r) => r.id !== id);
-    const prev = store.get('recent', []).find((r) => r.id === id) || {};
-    list.unshift({ id, name, os, t: Date.now(), alias: prev.alias, fav: prev.fav, enc: prev.enc }); store.set('recent', list.slice(0, 50)); renderRecent();
+    store.set('recent',Book.remember(store.get('recent',[]),id,name,os));renderRecent();
   }
 
 
