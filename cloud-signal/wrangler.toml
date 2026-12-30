@@ -1,0 +1,16 @@
+name = "pakersoft-remote-signal-pilot"
+main = "worker.mjs"
+compatibility_date = "2026-04-07"
+workers_dev = false
+preview_urls = false
+
+[vars]
+PILOT_ENABLED = "0"
+
+[[durable_objects.bindings]]
+name = "SIGNAL"
+class_name = "SignalPilot"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SignalPilot"]
