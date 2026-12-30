@@ -12,7 +12,7 @@ const serve = (hostKey, algorithms, noPw) => new Promise((res) => {
     c.on('session', (a) => { const ss = a();
       ss.on('pty', (ok, no, i) => { sizes.push([i.cols, i.rows]); ok(); }); ss.on('window-change', (ok, no, i) => { sizes.push([i.cols, i.rows]); if (ok) ok(); });
       ss.on('shell', (ok) => { const st = ok(); st.write('root@h9s:~# '); st.on('data', (d) => { if (String(d) === 'exit\r') { st.exit(0); st.end(); } else if (String(d) === 'big\r') st.write(Buffer.alloc(5 << 20, 65)); else st.write('<' + d + '>'); }); });
-      ss.on('exec', (ok, no, i) => { assert.equal(i.command, INSTALL); const st = ok(); if (!opkg) { st.exit(77); st.end(); return; } const p = []; st.on('data', (d) => p.push(d)); st.on('end', () => { got = Buffer.concat(p); st.write('Installing\n  ID: 1\n'); st.exit(0); st.end(); }); });
+      ss.on('exec', (ok, no, i) => { assert.equal(i.command, INSTALL); const st = ok(); if (!opkg) { st.exit(77); st.end(); return; } const p = []; st.on('data', (d) => p.push(d)); st.on('end', () => { got = Buffer.concat(p); st.write('Installing\n1.9.6\n'); st.exit(0); st.end(); }); });
     });
   }).listen(0, '127.0.0.1', () => res(s));
 });
@@ -31,7 +31,7 @@ const mk = (f) => { const T = new Terms((id, ...a) => { (T.on[id] || (() => {}))
   await S.until(() => /root@h9s/.test(S.out), 'logowanie');
   assert.deepEqual(S.asks.map((a) => a.k + (a.again ? '!' : '')), ['hostkey', 'password', 'password!']); assert.match(S.asks[0].fp, /^SHA256:/); assert.equal(S.asks[0].changed, false);
   assert.deepEqual(sizes, [[100, 30]]); T.resize(S.id, 132, 40); T.write(S.id, 'ls ż\r'); await S.until(() => S.out.includes('<ls ż\r>') && sizes.length > 1, 'echo'); assert.deepEqual(sizes[1], [132, 40]);
-  T.install(S.id, ipk); await S.until(() => S.ev.includes('install:ok'), 'instalacja'); assert.ok(got.equals(data)); assert.match(S.out, /Installing\r\n {2}ID: 1\r\n/);
+  T.install(S.id, ipk); await S.until(() => S.ev.includes('install:ok'), 'instalacja'); assert.ok(got.equals(data)); assert.match(S.out, /Installing\r\n1\.9\.6\r\n/); assert.doesNotMatch(INSTALL, /\bpaker-remote\s+show\b/);
   opkg = false; T.install(S.id, ipk); await S.until(() => S.ev.includes('install:noopkg'), 'bez opkg');
   T.write(S.id, 'exit\r'); await S.until(() => S.ev.some((e) => /^state:closed/.test(e)), 'wyjście'); assert.equal(T.m.size, 0);
   S = session(T, { port, alias: 'box' }, ['dobre ż'], false); await S.until(() => S.ev.includes('state:open'), 'znany klucz'); assert.equal(S.asks.length, 1);

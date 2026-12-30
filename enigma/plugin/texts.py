@@ -36,3 +36,15 @@ TEXTS = {
     "lan_disable": {"pl": "Tylko dekoder", "en": "Receiver only", "de": "Nur Receiver", "fr": "Décodeur seul", "es": "Solo receptor", "it": "Solo decoder", "pt": "Só o receptor", "nl": "Alleen ontvanger", "cs": "Jen přijímač", "sk": "Len prijímač", "uk": "Лише ресивер", "ru": "Только ресивер", "tr": "Yalnızca alıcı", "zh": "仅机顶盒"},
     "desc": {"pl": "Zdalny dostęp do dekodera", "en": "Remote access to this receiver", "de": "Fernzugriff auf den Receiver", "fr": "Accès à distance au décodeur", "es": "Acceso remoto al receptor", "it": "Accesso remoto al decoder", "pt": "Acesso remoto ao receptor", "nl": "Externe toegang tot de ontvanger", "cs": "Vzdálený přístup k přijímači", "sk": "Vzdialený prístup k prijímaču", "uk": "Віддалений доступ до ресивера", "ru": "Удалённый доступ к ресиверу", "tr": "Alıcıya uzaktan erişim", "zh": "远程访问机顶盒"},
 }
+
+
+# Labels for the receiver's current network address and password controls.
+TEXTS.update({
+    "ip": dict(zip(("pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"), ["Adres IP", "IP address", "IP-Adresse", "Adresse IP", "Dirección IP", "Indirizzo IP", "Endereço IP", "IP-adres", "IP adresa", "IP adresa", "IP-адреса", "IP-адрес", "IP adresi", "IP 地址"])),
+    "no_ip": dict(zip(("pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"), ["Brak adresu", "No address", "Keine Adresse", "Pas d’adresse", "Sin dirección", "Nessun indirizzo", "Sem endereço", "Geen adres", "Bez adresy", "Bez adresy", "Немає адреси", "Нет адреса", "Adres yok", "无地址"])),
+    "show_pw": dict(zip(("pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"), ["Pokaż hasło", "Show password", "Passwort zeigen", "Afficher", "Mostrar clave", "Mostra password", "Mostrar senha", "Wachtwoord tonen", "Ukázat heslo", "Ukázať heslo", "Показати пароль", "Показать пароль", "Parolayı göster", "显示密码"])),
+    "hide_pw": dict(zip(("pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"), ["Ukryj hasło", "Hide password", "Passwort ausbl.", "Masquer", "Ocultar clave", "Nascondi password", "Ocultar senha", "Wachtwoord verbergen", "Skrýt heslo", "Skryť heslo", "Приховати пароль", "Скрыть пароль", "Parolayı gizle", "隐藏密码"])),
+    "menu_lan": dict(zip(("pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"), ["MENU: zmień zakres dostępu do sieci", "MENU: change network access", "MENU: Netzwerkzugriff ändern", "MENU : accès réseau", "MENU: cambiar acceso a red", "MENU: accesso alla rete", "MENU: acesso à rede", "MENU: netwerktoegang", "MENU: přístup k síti", "MENU: prístup k sieti", "MENU: доступ до мережі", "MENU: доступ к сети", "MENU: ağ erişimi", "MENU：网络访问"])),
+})
+
+TEXTS["not_running"] = dict(zip(("pl", "en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"), ["Usługa nie działa", "Service not running", "Dienst läuft nicht", "Service arrêté", "Servicio detenido", "Servizio inattivo", "Serviço parado", "Dienst gestopt", "Služba neběží", "Služba nebeží", "Служба не працює", "Служба не запущена", "Hizmet çalışmıyor", "服务未运行"]))
