@@ -951,6 +951,8 @@
     if (pw) connectTo(r.id, pw, /^(enigma2|homeassistant)$/.test(r.os) ? 3 : cfg.want || 2, true); else $('#cPw').focus();
   }
   async function keepPassword(id, pw, keep) {
+    // A runtime without secure storage must never remove previously sealed credentials.
+    if(!canSave)return;
     let enc=''; if(keep && canSave){try{enc=await acctSecret('enc',pw);}catch{return;}if(!enc)return;}
     const list = store.get('recent', []), r = list.find((x) => x.id === id); if (!r) return;
     if (enc) r.enc = enc; else delete r.enc;

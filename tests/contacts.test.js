@@ -19,3 +19,10 @@ const observed=B.remember(kept,"234567890","hostname","win32",42);
 assert.equal(observed[0].type,"tv");assert.equal(observed[0].os,"win32");assert.equal(observed[0].enc,"sealed-new");assert.equal(observed[0].owner,"K");
 assert(!("password" in observed[0]));
 console.log("OK – contacts, migration, search, duplicate prevention, encrypted value preservation, independent history");
+
+// Verify every address-book label has a nonempty translation in the supported languages.
+const I=require("../shared/i18n.js");
+const labels=["Zapisane połączenia","Dodaj kontakt","Szukaj kontaktu","Komputery","Dekodery Enigma2","Telefony i tablety","Telewizory","Inne urządzenia","Edytuj kontakt","Brak zapisanych połączeń","Nazwa urządzenia","Rodzaj urządzenia","Uwagi","Usuń zapisane hasło","Nieprawidłowy identyfikator","Nie udało się bezpiecznie zapisać hasła","Nieprawidłowy identyfikator lub urządzenie jest już zapisane","ID drugiego urządzenia","Użytkownik","Hasło","Zapamiętaj hasło na tym urządzeniu","Przypnij na górze","Usuń z listy","Anuluj","Usuń","Zapisz"];
+assert.equal(Object.keys(I.NAMES).length,14);
+for(const key of labels){assert.equal(I.D[key]?.length,I.CODES.length,key);for(const lang of Object.keys(I.NAMES)){assert(I.translator(lang)(key).trim(),lang+": "+key);}}
+console.log("OK – contact labels in all 14 languages");
