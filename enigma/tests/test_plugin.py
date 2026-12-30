@@ -109,6 +109,13 @@ class PluginTests(unittest.TestCase):
     def test_all_languages(self):
         for key in ("ip","no_ip","show_pw","hide_pw","menu_lan","not_running"):
             self.assertEqual(set(plugin.TEXTS[key]),set(plugin.NAMES))
+    def test_icon(self):
+        folder = pathlib.Path(plugin.__file__).parent
+        for scale, size in ((True,(300,120)),(False,(100,40))):
+            mock_module("Components.PluginList", **({"BT_SCALE":1} if scale else {}))
+            mock_module("Components", PluginList=sys.modules["Components.PluginList"])
+            data = (folder / plugin.icon()).read_bytes()
+            self.assertEqual((int.from_bytes(data[16:20],"big"),int.from_bytes(data[20:24],"big")),size)
     def test_ip_no_network(self):
         with patch.object(plugin.os,"listdir",return_value=["lo"]):
             with patch.object(plugin,"open",side_effect=OSError,create=True):

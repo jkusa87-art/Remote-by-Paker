@@ -296,9 +296,20 @@ def main(session, **kwargs):
     session.open(PakerRemoteScreen)
 
 
+def icon():
+    # Nowsze systemy skaluja ikone do skory (wtedy ostra jest wieksza), starsze by ja uciely - dla nich 100x40.
+    try:
+        from Components import PluginList
+        if hasattr(PluginList, "BT_SCALE"):
+            return "plugin-hd.png"
+    except Exception:
+        pass
+    return "plugin.png"
+
+
 def Plugins(**kwargs):
     return [
-        PluginDescriptor(name=app_name(), description=_("desc"), where=PluginDescriptor.WHERE_PLUGINMENU, icon="plugin.png", fnc=main),
+        PluginDescriptor(name=app_name(), description=_("desc"), where=PluginDescriptor.WHERE_PLUGINMENU, icon=icon(), fnc=main),
         PluginDescriptor(where=PluginDescriptor.WHERE_SESSIONSTART, fnc=session_start),
     ]
 
