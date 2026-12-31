@@ -19,11 +19,13 @@ from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
 
 from .texts import NAMES, TEXTS
+from .update import Updater   # update.py, packages.py, update_texts.py, paker.py i certs.pem pochodza z Paker-Menedzer/PakerMenedzerEnigma2
 
 CONFIG = "/etc/enigma2/paker-remote.json"
 STATUS = "/tmp/paker-remote.status"
 INIT = "/etc/init.d/paker-remote"
 AGENT = "/usr/bin/paker-remote"
+PACKAGE = "enigma2-plugin-extensions-paker-remote"
 
 
 def lang():
@@ -195,6 +197,7 @@ class PakerRemoteScreen(Screen):
         self.onLayoutFinish.append(self.begin)
         self.hide_timer = make_timer(self, self.hide_password)
         self.onClose.append(self.cleanup)
+        self.onLayoutFinish.append(self.watch_version)
 
     def begin(self):
         if not os.path.exists(CONFIG):
@@ -203,6 +206,10 @@ class PakerRemoteScreen(Screen):
             os.system(INIT + " start >/dev/null 2>&1")
         self.refresh()
         self.timer.start(2000, False)
+
+    def watch_version(self):
+        # aktualizacja zatrzymuje usluge, wiec nie pytamy, gdy ktos jest wlasnie polaczony
+        self.updater = Updater(self, PACKAGE, lambda: bool(live_status().get("sessions")))
 
     def refresh(self):
         c, s = read_json(CONFIG), live_status()

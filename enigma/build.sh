@@ -9,7 +9,7 @@ mkdir -p "$OUT" "$P/bin" "$W/data/etc/init.d" "$W/control"
 GOARCH=arm GOARM=7 go build -trimpath ${GOEXTRA:-} -ldflags "$L" -o "$W/arm" .
 GOARCH=mipsle GOMIPS=softfloat go build -trimpath ${GOEXTRA:-} -ldflags "$L" -o "$W/mipsel" .
 for a in arm mipsel; do gzip -9nc "$W/$a" > "$P/bin/$a.gz"; done
-install -m 644 plugin/__init__.py plugin/plugin.py plugin/texts.py plugin/plugin.png plugin/plugin-hd.png plugin/brand-*.png "$P/"
+install -m 644 plugin/__init__.py plugin/plugin.py plugin/texts.py plugin/update.py plugin/packages.py plugin/update_texts.py plugin/paker.py plugin/certs.pem plugin/plugin.png plugin/plugin-hd.png plugin/brand-*.png "$P/"
 install -m 755 paker-remote.init "$W/data/etc/init.d/paker-remote"
 install -m 755 control/preinst control/postinst control/prerm control/postrm "$W/control/"
 cat > "$W/control/control" <<C

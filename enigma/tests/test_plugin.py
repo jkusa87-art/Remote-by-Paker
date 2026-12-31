@@ -44,7 +44,7 @@ class Label:
     def hide(self):
         self.shown = False
 
-mock_module("enigma", eTimer=Timer, getDesktop=lambda _: types.SimpleNamespace(size=lambda: types.SimpleNamespace(width=lambda:1280, height=lambda:720)))
+mock_module("enigma", eConsoleAppContainer=object, eTimer=Timer, getDesktop=lambda _: types.SimpleNamespace(size=lambda: types.SimpleNamespace(width=lambda:1280, height=lambda:720)))
 mock_module("Components.ActionMap", ActionMap=lambda *args: args)
 mock_module("Components.Label", Label=Label)
 mock_module("Components.Pixmap", Pixmap=object)
@@ -131,6 +131,30 @@ class PluginTests(unittest.TestCase):
             self.assertTrue(self.screen["dot"].shown)
             self.screen.toggle()
             self.assertFalse(self.screen["dot"].shown)
+    def test_update_question(self):
+        import hashlib, io
+        update, packages = plugin.Updater.__init__.__globals__, importlib.import_module("plugin.packages")
+        body = b"paczka"
+        app = {"id":"remote", "package":plugin.PACKAGE, "folder":"PakerRemote", "version":"9.9.9", "sha256":hashlib.sha256(body).hexdigest(),
+               "url":"https://example.invalid/Remote-Enigma2.ipk", "size":len(body), "names":{"en":"Remote"}, "desc":{"en":"x"}}
+        catalog = json.dumps({"format":1, "apps":[app]}).encode()
+        asked, sessions = [], ["Tester"]
+        self.screen.session = types.SimpleNamespace(openWithCallback=lambda *a, **k: asked.append((a, k)))
+        self.screen.execing = True
+        with patch.object(packages, "fetch", return_value=catalog), patch.object(packages, "installed", return_value={plugin.PACKAGE:"1.9.10"}), \
+             patch.dict(update, {"SKIPPED":os.path.join(self.root.name, "skip.json")}), patch.object(plugin, "live_status", side_effect=lambda: {"state":"on", "sessions":sessions}):
+            self.screen.watch_version()
+            up = self.screen.updater
+            up.task.thread.join(5) if hasattr(up.task, "thread") else None
+            up.checked(update["find"](plugin.PACKAGE), None)
+            up.show()
+            self.assertEqual(asked, [])   # ktos jest polaczony
+            del sessions[:]
+            up.show()
+            self.assertIn("9.9.9", asked[0][0][2])
+            asked[0][0][0]("skip")
+            self.assertIsNone(update["find"](plugin.PACKAGE))
+        self.screen.close()
     def test_icon(self):
         folder = pathlib.Path(plugin.__file__).parent
         for scale, size in ((True,(300,120)),(False,(100,40))):

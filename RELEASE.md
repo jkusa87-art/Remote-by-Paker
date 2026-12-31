@@ -1,9 +1,9 @@
-## Remote by Paker 1.9.10
+## Remote by Paker 1.9.11
 
-- Dekodery: wtyczka wygląda teraz jak program na telefonie i komputerze – karta „To urządzenie” z ID, hasłem i adresem IP oraz osobna karta z zakresem dostępu.
+- Dekodery: po otwarciu wtyczka sprawdza, czy jest nowa wersja, i pyta „Aktualizuj” albo „Pomiń”. Nie pyta, gdy ktoś jest właśnie połączony.
 
 ## English
 
-- Receivers: the plugin now looks like the phone and desktop app – a “This device” card with ID, password and IP address, and a separate access scope card.
+- Receivers: when opened, the plugin checks for a new version and asks whether to update or skip it. It does not ask while someone is connected.
 
 Verified with automated tests; not yet verified on a physical receiver.
