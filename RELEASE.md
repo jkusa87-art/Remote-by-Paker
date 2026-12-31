@@ -1,9 +1,9 @@
-## Remote by Paker 1.9.11
+## Remote by Paker 1.9.12
 
-- Dekodery: po otwarciu wtyczka sprawdza, czy jest nowa wersja, i pyta „Aktualizuj” albo „Pomiń”. Nie pyta, gdy ktoś jest właśnie połączony.
+- Dekodery: ikona programu w pomarańczowej ramce, programy Paker obok siebie na górze listy wtyczek i pasek z innymi programami Paker na dole ekranu.
 
 ## English
 
-- Receivers: when opened, the plugin checks for a new version and asks whether to update or skip it. It does not ask while someone is connected.
+- Receivers: the app icon in an orange frame, Paker apps grouped at the top of the plugin list and a bar with other Paker apps at the bottom.
 
 Verified with automated tests; not yet verified on a physical receiver.

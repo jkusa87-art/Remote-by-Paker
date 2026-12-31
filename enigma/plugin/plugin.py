@@ -18,8 +18,10 @@ from Plugins.Plugin import PluginDescriptor
 from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
 
+from . import banner
+from .paker import descriptor
 from .texts import NAMES, TEXTS
-from .update import Updater   # update.py, packages.py, update_texts.py, paker.py i certs.pem pochodza z Paker-Menedzer/PakerMenedzerEnigma2
+from .update import Updater   # update.py, packages.py, update_texts.py, paker.py, banner*.py, ui/ i certs.pem pochodza z Paker-Menedzer/PakerMenedzerEnigma2
 
 CONFIG = "/etc/enigma2/paker-remote.json"
 STATUS = "/tmp/paker-remote.status"
@@ -170,12 +172,14 @@ class PakerRemoteScreen(Screen):
             w("ipl", 60, 428, 180, 70, 18, muted), w("ip", 250, 428, 500, 70, 32),
             panel(800, 96, 444, 430), w("side", 820, 104, 404, 36, 17, muted),
             w("lan", 824, 170, 396, 110, 22), w("hint", 824, 300, 396, 60, 17, blue),
-            w("red", 36, 600, 296, 48, 19, white, bg, mid), w("green", 340, 600, 296, 48, 19, white, bg, mid),
-            w("yellow", 644, 600, 296, 48, 19, white, bg, mid), w("blue", 948, 600, 296, 48, 19, white, bg, mid),
-            box(36, 652, 296, 5, "#00c03030"), box(340, 652, 296, 5, "#0030a030"), box(644, 652, 296, 5, "#00c0a020"), box(948, 652, 296, 5, "#003060c0"),
+            w("red", 36, 590, 296, 44, 19, white, bg, mid), w("green", 340, 590, 296, 44, 19, white, bg, mid),
+            w("yellow", 644, 590, 296, 44, 19, white, bg, mid), w("blue", 948, 590, 296, 44, 19, white, bg, mid),
+            box(36, 636, 296, 5, "#00c03030"), box(340, 636, 296, 5, "#0030a030"), box(644, 636, 296, 5, "#00c0a020"), box(948, 636, 296, 5, "#003060c0"),
+            banner.xml(k),
         )) + "</screen>"
         Screen.__init__(self, session)
         self["brand"] = Pixmap()
+        self.ads = banner.Banner(self, k)
         for n in ("title", "sub", "this", "side", "dot", "state", "idl", "id", "pwl", "pw", "ipl", "ip", "info", "lan", "hint", "red", "green", "yellow", "blue"):
             self[n] = Label("")
         self["title"].setText(app_name())
@@ -334,7 +338,7 @@ def icon():
 
 def Plugins(**kwargs):
     return [
-        PluginDescriptor(name=app_name(), description=_("desc"), where=PluginDescriptor.WHERE_PLUGINMENU, icon=icon(), fnc=main),
+        descriptor(-10, name=app_name(), description=_("desc"), where=PluginDescriptor.WHERE_PLUGINMENU, icon=icon(), fnc=main),
         PluginDescriptor(where=PluginDescriptor.WHERE_SESSIONSTART, fnc=session_start),
     ]
 

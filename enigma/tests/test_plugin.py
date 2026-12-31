@@ -34,7 +34,7 @@ class Screen(dict):
             callback()
 
 class Label:
-    def __init__(self, text):
+    def __init__(self, text=""):
         self.text = text
     def setText(self, text):
         self.text = text
@@ -47,7 +47,8 @@ class Label:
 mock_module("enigma", eConsoleAppContainer=object, eTimer=Timer, getDesktop=lambda _: types.SimpleNamespace(size=lambda: types.SimpleNamespace(width=lambda:1280, height=lambda:720)))
 mock_module("Components.ActionMap", ActionMap=lambda *args: args)
 mock_module("Components.Label", Label=Label)
-mock_module("Components.Pixmap", Pixmap=object)
+mock_module("Components.Pixmap", Pixmap=Label)
+mock_module("Tools.LoadPixmap", LoadPixmap=lambda path: path)
 mock_module("Components.Language", language=types.SimpleNamespace(getLanguage=lambda:"pl_PL"))
 mock_module("Plugins.Plugin", PluginDescriptor=types.SimpleNamespace(WHERE_PLUGINMENU=1, WHERE_SESSIONSTART=2))
 mock_module("Screens.MessageBox", MessageBox=types.SimpleNamespace(TYPE_YESNO=1, TYPE_ERROR=2))
