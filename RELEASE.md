@@ -1,9 +1,11 @@
-## Remote by Paker 1.9.12
+## Remote by Paker 1.9.13
 
-- Dekodery: ikona programu w pomarańczowej ramce, programy Paker obok siebie na górze listy wtyczek i pasek z innymi programami Paker na dole ekranu.
+- Pasek na dole programu i na dekoderze: zamiast „Paker by Paker” jest „Paker”.
+- Klawiatura telewizora: strzałki ‹ › przesuwają kursor, więc literę w środku tekstu można poprawić bez kasowania reszty.
 
 ## English
 
-- Receivers: the app icon in an orange frame, Paker apps grouped at the top of the plugin list and a bar with other Paker apps at the bottom.
+- Bottom bar in the app and on receivers: "Paker" instead of "Paker by Paker".
+- TV keyboard: the ‹ › arrows move the cursor, so you can correct a letter in the middle of the text without deleting the rest.
 
-Verified with automated tests; not yet verified on a physical receiver.
+Verified with automated tests; not yet verified on a physical TV or receiver.
