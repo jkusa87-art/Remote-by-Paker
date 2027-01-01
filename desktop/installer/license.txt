@@ -9,7 +9,7 @@ You may use it free of charge at home, at work, at school and in public offices.
 The program's name and logo are not covered by the GPL – modified versions must use a different name.
 Use it only to help with the consent of the person whose device you connect to.
 Kod źródłowy / Source code: https://github.com/jkusa87-art/Remote-by-Paker
-Biblioteki / Libraries: qrcode-generator (MIT, Kazuhiko Arase), jsQR (Apache-2.0, Cozmo Ltd.), Electron (MIT),
+Biblioteki / Libraries: jsQR (Apache-2.0, Cozmo Ltd.), Electron (MIT),
 WebRTC (BSD-3-Clause, The WebRTC project authors; Android: stream-webrtc-android, Apache-2.0), OkHttp (Apache-2.0).
 „QR Code” is a registered trademark of DENSO WAVE INCORPORATED.
 
