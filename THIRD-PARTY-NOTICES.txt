@@ -1,7 +1,5 @@
 Pomoc i Dostęp Zdalny by Paker / Remote Help and Access by Paker – składniki obce / third-party components
 
-jsQR (shared/jsQR.js) – Apache License 2.0 – Copyright Cozmo Ltd.
-  https://github.com/cozmo/jsQR
 Electron (wersja na komputer) – MIT License – Copyright (c) Electron contributors, GitHub Inc.
   Zawiera Chromium (licencje w pliku LICENSES.chromium.html dołączanym do programu).
 WebRTC (Android: io.getstream:stream-webrtc-android) – BSD 3-Clause (WebRTC project authors) / Apache License 2.0 (Stream)
