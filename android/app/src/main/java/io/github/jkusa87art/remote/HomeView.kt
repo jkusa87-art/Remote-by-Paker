@@ -60,12 +60,12 @@ class HomeView(private val a: Activity, private val chrome: WebChromeClient, pri
         fun c(k: String, d: String) = try { Color.parseColor(o.optString(k, d)) } catch (_: Exception) { Color.parseColor(d) }
         title.text = o.optString("title"); state.text = ""
         close.contentDescription = o.optString("close"); again.contentDescription = o.optString("reload")
-        bar.background = GradientDrawable().apply { setColor(c("panel", "#171e2e")) }; setBackgroundColor(c("bg", "#0f1420"))
-        title.setTextColor(c("text", "#e7ecf6")); state.setTextColor(c("muted", "#8b97b3")); again.setColorFilter(c("text", "#e7ecf6")); close.setColorFilter(c("text", "#e7ecf6"))
+        bar.background = GradientDrawable().apply { setColor(c("panel", "#141b2a")) }; setBackgroundColor(c("bg", "#0b101b"))
+        title.setTextColor(c("text", "#f3f6fb")); state.setTextColor(c("muted", "#b3bfd3")); again.setColorFilter(c("text", "#f3f6fb")); close.setColorFilter(c("text", "#f3f6fb"))
         val u = o.optString("url")
         if (!LOCAL.matches(u)) return
         visibility = View.VISIBLE
-        if (web == null || url != u) { url = u; fresh(c("bg", "#0f1420")); load() } else if (failed) load()
+        if (web == null || url != u) { url = u; fresh(c("bg", "#0b101b")); load() } else if (failed) load()
         web?.requestFocus()
     }
 

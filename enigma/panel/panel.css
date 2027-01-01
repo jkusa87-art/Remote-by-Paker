@@ -1,5 +1,5 @@
-:root{--bg:#f3f5fa;--panel:#fff;--line:#d5dbe8;--txt:#172033;--mut:#5a6785;--acc:#1677d9;--ok:#1f9d6b;--bad:#cf3550;--warn:#a86800}
-:root.dark{--bg:#0f1420;--panel:#171e2e;--line:#2a3550;--txt:#e7ecf6;--mut:#8b97b3;--acc:#3b9eff;--ok:#34c98b;--bad:#f0586b;--warn:#f5b53d}
+:root{--bg:#f6f7fa;--panel:#ffffff;--line:#e1e6ee;--txt:#101828;--mut:#4b5870;--acc:#f97316;--acct:#9a3412;--ok:#1f9d6b;--bad:#cf3550;--warn:#a86800}
+:root.dark{--bg:#0b101b;--panel:#141b2a;--line:#263147;--txt:#f3f6fb;--mut:#b3bfd3;--acc:#f97316;--acct:#fdba74;--ok:#34c98b;--bad:#f0586b;--warn:#f5b53d}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--txt);font:15px/1.45 Roboto,"Segoe UI",system-ui,sans-serif}
 header{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -13,5 +13,5 @@ button{font:inherit;color:var(--txt);background:transparent;border:1px solid var
 .qr{text-align:center}.qr canvas{width:min(260px,100%);border-radius:10px;background:#fff}
 ol{margin:0;padding-left:20px;color:var(--mut)}li{margin-bottom:6px}
 label{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}label input{width:20px;height:20px;accent-color:var(--acc);flex:none}label small{display:block;color:var(--mut)}
-a{color:var(--acc)}.err{color:var(--bad)}
+a{color:var(--acct)}.err{color:var(--bad)}
 footer{display:flex;justify-content:space-between;gap:12px;padding:9px 14px;border-top:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--mut)}

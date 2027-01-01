@@ -1,7 +1,5 @@
-## Remote by Paker 1.9.15
+## Remote by Paker 1.9.16
 
-- Kody QR do łączenia odczytuje teraz nasz własny czytnik, napisany od zera. Lepiej radzi sobie z kodami rozmytymi i w cieniu, nadal bez internetu.
+Program ma teraz te same kolory co strona PakerSoft.com, Menedżer Paker i Launcher: wspólne tło, karty i pomarańczowe wyróżnienie, w jasnym i ciemnym wyglądzie. Napisy są czytelniejsze.
 
-## English
-
-- The QR codes used to connect are now read by our own reader, written from scratch. It copes better with blurred and shadowed codes, still offline.
+The program now uses the same colours as PakerSoft.com, Paker Manager and the Launcher: a shared background, cards and orange accent, in both the light and dark look. Text is easier to read.

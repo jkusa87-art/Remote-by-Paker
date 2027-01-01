@@ -80,11 +80,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.parseColor("#0F1420")
-        window.navigationBarColor = Color.parseColor("#0F1420")
+        window.statusBarColor = Color.parseColor("#0B101B")
+        window.navigationBarColor = Color.parseColor("#0B101B")
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true) // tylko wersja testowa
         web = WebView(this)
-        web.setBackgroundColor(Color.parseColor("#0F1420"))
+        web.setBackgroundColor(Color.parseColor("#0B101B"))
         val root = FrameLayout(this); root.addView(web, HomeView.full())
 
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
