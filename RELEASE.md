@@ -1,5 +1,5 @@
-## Remote by Paker 1.9.16
+## Remote by Paker 1.9.17
 
-Program ma teraz te same kolory co strona PakerSoft.com, Menedżer Paker i Launcher: wspólne tło, karty i pomarańczowe wyróżnienie, w jasnym i ciemnym wyglądzie. Napisy są czytelniejsze.
+Odczyt kodu QR ze zdjęcia ekranu nie zatrzymuje już programu, gdy na zdjęciu widać drobny wzór z pikseli. Czytnik radzi sobie też z większą liczbą trudnych zdjęć.
 
-The program now uses the same colours as PakerSoft.com, Paker Manager and the Launcher: a shared background, cards and orange accent, in both the light and dark look. Text is easier to read.
+Reading a QR code from a photo of a screen no longer freezes the program when a fine pixel pattern is visible. The reader also copes with more difficult photos.

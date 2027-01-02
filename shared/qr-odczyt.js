@@ -68,7 +68,9 @@ var qrOdczyt = (function () {
     for (r = -4; r <= 4; r++) for (c = -4; c <= 4; c++) { o = Math.max(Math.abs(r), Math.abs(c)); o = o === 2 || o === 4 ? 1 : 2; st(3 + r, 3 + c, o); st(3 + r, n - 4 + c, o); st(n - 4 + r, 3 + c, o); }
     st(6, 8, 2); st(8, 6, 2); st(n - 8, 8, 2);
     if (v >= 7) for (r = 0; r < 6; r++) for (c = n - 11; c < n - 8; c++) { st(r, c, 3); st(c, r, 3); }
-    return (WZORY[v] = { n: n, v: v, pola: p, srodki: a });
+    var ile = 0, pkt; for (k = 0; k < n * n; k++) if (p[k] === 1 || p[k] === 2) ile++;
+    pkt = new Int16Array(ile * 3); for (k = 0, j = 0; k < n * n; k++) if (p[k] === 1 || p[k] === 2) { pkt[j++] = k % n; pkt[j++] = Math.floor(k / n); pkt[j++] = p[k] === 2 ? 1 : -1; } // kolumna, wiersz, ciemne czy jasne
+    return (WZORY[v] = { n: n, v: v, pola: p, srodki: a, punkty: pkt });
   }
 
   function maska(m, r, c) {
@@ -100,10 +102,20 @@ var qrOdczyt = (function () {
 
   var STRONY = { 1: 'iso-8859-1', 3: 'iso-8859-1', 4: 'iso-8859-2', 5: 'iso-8859-3', 6: 'iso-8859-4', 7: 'iso-8859-5', 8: 'iso-8859-6', 9: 'iso-8859-7', 10: 'iso-8859-8', 11: 'windows-1254', 13: 'windows-874', 15: 'iso-8859-13', 16: 'iso-8859-14', 17: 'iso-8859-15', 18: 'iso-8859-16', 20: 'shift_jis', 21: 'windows-1250', 22: 'windows-1251', 23: 'windows-1252', 24: 'windows-1256', 25: 'utf-16be', 26: 'utf-8', 28: 'big5', 29: 'gb18030', 30: 'euc-kr', 32: 'gb18030' };
   function utf8(b) { try { var s = '', k; for (k = 0; k < b.length; k++) s += '%' + (b[k] < 16 ? '0' : '') + b[k].toString(16); return decodeURIComponent(s); } catch (e) { return null; } }
-  function naTekst(b, eci) { // bez podanej strony kodowej: UTF-8, a gdy to nie on, Latin-1
+  function japonski(b) { // starsze japońskie kody nie podają strony kodowej: poprawny Shift_JIS, w którym choć trzy znaki z rzędu są japońskie
+    var k, c, e, pol = 0, para = 0, naj = 0;
+    for (k = 0; k < b.length; k++) {
+      c = b[k]; if (c < 128) { pol = para = 0; continue; }
+      if (c > 160 && c < 224) { pol++; para = 0; } else { e = b[++k]; if (c === 128 || c === 160 || c > 252 || !(e > 63 && e < 253 && e !== 127)) return false; para++; pol = 0; }
+      naj = Math.max(naj, pol, para);
+    }
+    return naj > 2;
+  }
+  function naTekst(b, eci) { // bez podanej strony kodowej: UTF-8, potem Shift_JIS, a gdy to nie one, Latin-1
     var s = eci && eci !== 26 ? null : utf8(b), k;
     if (s === null && eci && STRONY[eci] && typeof TextDecoder === 'function') { try { s = new TextDecoder(STRONY[eci]).decode(new Uint8Array(b)); } catch (e) { s = null; } }
     if (s === null) s = utf8(b);
+    if (s === null && japonski(b) && typeof TextDecoder === 'function') { try { s = new TextDecoder('shift_jis').decode(new Uint8Array(b)); } catch (e) { s = null; } }
     if (s === null) for (s = '', k = 0; k < b.length; k++) s += String.fromCharCode(b[k]);
     return s;
   }
@@ -128,6 +140,10 @@ var qrOdczyt = (function () {
         ile = bity([8, 10, 12][z]); if (poz + ile * 13 > kon) return null;
         for (b = []; ile > 0; ile--) { w = bity(13); w = Math.floor(w / 0xC0) << 8 | w % 0xC0; w += w < 0x1F00 ? 0x8140 : 0xC140; b.push(w >> 8, w & 255); }
         wy += naTekst(b, 20);
+      } else if (tryb === 13) { // znaki chinskie: 13 bitow na znak GB 2312
+        if (bity(4) !== 1) return null; ile = bity([8, 10, 12][z]); if (poz + ile * 13 > kon) return null;
+        for (b = []; ile > 0; ile--) { w = bity(13); w = Math.floor(w / 0x60) << 8 | w % 0x60; w += w < 0xA00 ? 0xA1A1 : 0xA6A1; b.push(w >> 8, w & 255); }
+        wy += naTekst(b, 29);
       } else if (tryb === 7) { w = bity(8); eci = w < 128 ? w : w < 192 ? (w & 63) << 8 | bity(8) : (w & 31) << 16 | bity(16); }
       else if (tryb === 3) bity(16); // czesc wiekszej calosci: czytamy sama tresc
       else if (tryb === 5) fnc = true;
@@ -140,6 +156,7 @@ var qrOdczyt = (function () {
 
   /* ---- czesc 2: z obrazu na pola kodu ---- */
   // mapa: dodatnie = ciemne, ujemne = jasne (od -127 do 127), wzgledem progu
+  // sposob: 0 = srednia z okolicy, 1 = jeden prog dla calego obrazu, 2 = srednia z bliskiej okolicy (odblask, cien)
   function prog(szary, w, h, sposob, odwroc) {
     var n = w * h, mapa = new Int8Array(n), k, q, y, X, t, zn = odwroc ? -1 : 1;
     if (sposob === 1) { // jeden prog dla calego obrazu, najlepiej rozdzielajacy dwie grupy jasnosci
@@ -148,7 +165,7 @@ var qrOdczyt = (function () {
       for (k = 0; k < n; k++) { q = (T - szary[k]) * zn; mapa[k] = q > 127 ? 127 : q < -127 ? -127 : q > 0 && q < 1 ? 1 : q; }
       return mapa;
     }
-    var S = new Float64Array((w + 1) * (h + 1)), W = w + 1, r = Math.max(8, Math.round(Math.max(w, h) / 14)), x0, x1, y0, y1; // srednia z okolicy, liczona z sum narastajacych
+    var S = new Float64Array((w + 1) * (h + 1)), W = w + 1, r = Math.max(8, Math.round(Math.max(w, h) / (sposob ? 45 : 14))), x0, x1, y0, y1; // srednia z okolicy, liczona z sum narastajacych
     for (y = 0; y < h; y++) for (t = 0, X = 0; X < w; X++) { t += szary[y * w + X]; S[(y + 1) * W + X + 1] = S[y * W + X + 1] + t; }
     for (y = 0; y < h; y++) {
       y0 = Math.max(0, y - r); y1 = Math.min(h, y + r + 1);
@@ -161,7 +178,7 @@ var qrOdczyt = (function () {
     return mapa;
   }
 
-  function Obraz(mapa, w, h) { this.m = mapa; this.w = w; this.h = h; }
+  function Obraz(mapa, w, h, szary, odwrocony) { this.m = mapa; this.w = w; this.h = h; this.g = szary; this.odwrocony = odwrocony; }
   Obraz.prototype.w_ = function (X, Y) { X = X | 0; Y = Y | 0; return X < 0 || Y < 0 || X >= this.w || Y >= this.h ? 0 : this.m[Y * this.w + X]; };
   Obraz.prototype.ciemne = function (X, Y) { return X >= 0 && Y >= 0 && X < this.w && Y < this.h && this.m[(Y | 0) * this.w + (X | 0)] > 0; };
 
@@ -181,18 +198,25 @@ var qrOdczyt = (function () {
   }
 
   function narozniki(ob) {
-    var w = ob.w, h = ob.h, zn = [], y, X, g = [0, 0, 0, 0, 0], kon = [0, 0, 0, 0, 0], kol, t, m = ob.m, krok = h > 1400 ? 2 : 1;
+    var w = ob.w, h = ob.h, zn = [], y, X, g = [0, 0, 0, 0, 0], kon = [0, 0, 0, 0, 0], kol, t, m = ob.m, krok = h > 1400 ? 2 : 1, kratki = {}, szer = (w >> 4) + 1;
+    // znalezione narozniki leza w kratkach 16x16, zeby przy tysiacach falszywych nie przegladac kazdego od nowa
+    function blisko(X2, Y2) { return kratki[(Y2 >> 4) * szer + (X2 >> 4)] || []; }
+    function dodaj(z) {
+      var a, b, d = 2 * z.m, k; zn.push(z);
+      for (b = Math.max(0, z.y - d >> 4); b <= (Math.min(h, z.y + d) >> 4); b++) for (a = Math.max(0, z.x - d >> 4); a <= (Math.min(w - 1, z.x + d) >> 4); a++) { k = b * szer + a; (kratki[k] || (kratki[k] = [])).push(z); }
+    }
     function sprawdz(sx, sy, mp) {
-      var k, z, a, b, cx, cy, mo;
-      for (k = 0; k < zn.length; k++) { z = zn[k]; if (Math.abs(z.x - sx) < z.m * 0.8 && Math.abs(z.y - sy) < z.m * 1.6 && Math.abs(z.m - mp) < z.m * 0.5) { z.ile++; return; } }
+      var k, z, a, b, cx, cy, mo, obok = blisko(sx, sy);
+      for (k = 0; k < obok.length; k++) { z = obok[k]; if (Math.abs(z.x - sx) < z.m * 0.8 && Math.abs(z.y - sy) < z.m * 1.6 && Math.abs(z.m - mp) < z.m * 0.5) { z.ile++; return; } }
       a = przekroj(ob, sx | 0, sy, 0, 1, mp * 2.2); if (!a || a.m > mp * 2.2 || a.m < mp / 2.2) return;
       cy = sy + a.o; b = przekroj(ob, sx | 0, cy | 0, 1, 0, a.m * 2.2); if (!b) return;
       cx = (sx | 0) + b.o; a = przekroj(ob, cx | 0, cy | 0, 0, 1, b.m * 2.2); if (!a) return; cy = (cy | 0) + a.o; mo = (a.m + b.m) / 2;
       if (!przekroj(ob, cx | 0, cy | 0, 1, 1, mo * 2.2) && !przekroj(ob, cx | 0, cy | 0, 1, -1, mo * 2.2)) return;
-      for (k = 0; k < zn.length; k++) { z = zn[k]; if (Math.abs(z.x - cx) < z.m * 2 && Math.abs(z.y - cy) < z.m * 2) { z.ile++; return; } }
-      zn.push({ x: cx + 0.5, y: cy + 0.5, m: mo, ile: 1 });
+      for (obok = blisko(cx, cy), k = 0; k < obok.length; k++) { z = obok[k]; if (Math.abs(z.x - cx) < z.m * 2 && Math.abs(z.y - cy) < z.m * 2) { z.ile++; return; } }
+      dodaj({ x: cx + 0.5, y: cy + 0.5, m: mo, ile: 1 });
     }
     for (y = krok >> 1; y < h; y += krok) {
+      if (!(y & 31) && Date.now() > ob.koniec) break;
       kol = false; t = 0; g[0] = g[1] = g[2] = g[3] = g[4] = 0;
       for (X = 0; X <= w; X++) {
         var c = X < w && m[y * w + X] > 0;
@@ -203,7 +227,8 @@ var qrOdczyt = (function () {
       }
     }
     zn.sort(function (a, b) { return b.ile / b.m - a.ile / a.m; }); // im pelniejszy naroznik, tym wiecej linii go trafia
-    return zn.slice(0, 16);
+    // drobny wzor (piksele ekranu, mora) daje mnostwo malych falszywych naroznikow, wiec zostaje tez miejsce dla najwiekszych
+    return zn.slice(0, 16).concat(zn.slice(16).sort(function (a, b) { return b.ile - a.ile; }).slice(0, 6));
   }
 
   function trojki(zn) {
@@ -231,16 +256,15 @@ var qrOdczyt = (function () {
   }
   function punkt(H, u, v) { var d = H[6] * u + H[7] * v + 1; return { x: (H[0] * u + H[1] * v + H[2]) / d, y: (H[3] * u + H[4] * v + H[5]) / d }; }
 
-  function zgodnosc(ob, H, W, gesto) { // jak dobrze stale wzory kodu pasuja do obrazu: 1 = idealnie
-    var n = W.n, s = 0, ile = 0, r, c, z, k, d, e, X, Y, w, prob = gesto ? [[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8], [0.5, 0.5]] : [[0.5, 0.5]];
-    for (r = 0; r < n; r++) for (c = 0; c < n; c++) {
-      z = W.pola[r * n + c]; if (!z || z === 3) continue;
-      for (k = 0; k < prob.length; k++) {
-        d = c + prob[k][0]; e = r + prob[k][1]; w = H[6] * d + H[7] * e + 1; if (w <= 0) return -1; X = (H[0] * d + H[1] * e + H[2]) / w; Y = (H[3] * d + H[4] * e + H[5]) / w;
-        w = X < 0 || Y < 0 || X >= ob.w || Y >= ob.h ? 0 : ob.m[(Y | 0) * ob.w + (X | 0)]; w = w > 24 ? 1 : w < -24 ? -1 : w / 24; s += z === 2 ? w : -w; ile++;
-      }
+  var PU = [0.2, 0.8, 0.2, 0.8, 0.5], PV = [0.2, 0.2, 0.8, 0.8, 0.5];
+  function zgodnosc(ob, H, W) { // jak dobrze stale wzory kodu pasuja do obrazu: 1 = idealnie
+    var p = W.punkty, m = ob.m, w = ob.w, h = ob.h, s = 0, j, k, u, v, d, X, Y, q, A = H[0], B = H[1], C = H[2], D = H[3], E = H[4], F = H[5], G = H[6], I = H[7];
+    for (j = 0; j < p.length; j += 3) for (k = 0; k < 5; k++) {
+      u = p[j] + PU[k]; v = p[j + 1] + PV[k]; d = G * u + I * v + 1; if (!(d > 0)) return -1;
+      X = (A * u + B * v + C) / d; Y = (D * u + E * v + F) / d; if (!(X >= 0 && Y >= 0 && X < w && Y < h)) continue;
+      q = m[(Y | 0) * w + (X | 0)]; s += p[j + 2] * (q > 24 ? 24 : q < -24 ? -24 : q);
     }
-    return s / ile;
+    return s / 24 / (p.length / 3 * 5);
   }
 
   function wielkosc(ob, a, b) { // wielkosc pola w narozniku a, mierzona w strone b i z powrotem
@@ -268,12 +292,12 @@ var qrOdczyt = (function () {
   }
 
   function dostroj(ob, q, W, r4, m) { // przesuwa 4 punkty oparcia, az stale wzory pasuja najlepiej
-    var H = rzut(q, W.n, r4), naj = H ? zgodnosc(ob, H, W, true) : -1, krok, k, zn, t, G, z, lepiej, obieg;
+    var H = rzut(q, W.n, r4), naj = H ? zgodnosc(ob, H, W) : -1, krok, k, zn, t, G, z, lepiej, obieg;
     for (krok = m; krok > m * 0.06; krok /= 2) for (obieg = 0; obieg < 6; obieg++) {
       lepiej = false;
       for (k = 0; k < 8; k++) for (zn = -1; zn <= 1; zn += 2) {
         if (k < 6 && krok > m * 0.6) continue;
-        t = q[k]; q[k] += zn * krok; G = rzut(q, W.n, r4); z = G ? zgodnosc(ob, G, W, true) : -1;
+        t = q[k]; q[k] += zn * krok; G = rzut(q, W.n, r4); z = G ? zgodnosc(ob, G, W) : -1;
         if (z > naj + 1e-6) { naj = z; H = G; lepiej = true; } else q[k] = t;
       }
       if (!lepiej) break;
@@ -281,48 +305,89 @@ var qrOdczyt = (function () {
     return H ? { H: H, o: naj } : null;
   }
 
+  function miejsce(u, v, poprawki) { // pogiety papier: przesuniecie z najblizszych wzorow wyrownujacych
+    if (!poprawki) return { u: u, v: v };
+    var s = 0, su = 0, sv = 0, k, d, p;
+    for (k = 0; k < poprawki.length; k++) { p = poprawki[k]; d = (p[0] - u) * (p[0] - u) + (p[1] - v) * (p[1] - v) + 1; d = 1 / (d * d); s += d; su += d * p[2]; sv += d * p[3]; }
+    return { u: u + su / s, v: v + sv / s };
+  }
+  function zLustrem(pola, n) {
+    var wy = zPol(pola, n), lustro, r, c; if (wy) return wy;
+    lustro = new Uint8Array(n * n); for (r = 0; r < n; r++) for (c = 0; c < n; c++) lustro[c * n + r] = pola[r * n + c];
+    wy = zPol(lustro, n); if (wy) wy.lustro = true; return wy;
+  }
+
   function czytaj(ob, H, W, poprawki) { // pobiera pola i probuje je odczytac, takze w lustrze
-    var n = W.n, pola = new Uint8Array(n * n), r, c, k, p, w, u, v, d, s, su, sv, wy, X, Y, e;
+    var n = W.n, pola = new Uint8Array(n * n), r, c, k, p, w, z, wy, X, Y, e;
     for (r = 0; r < n; r++) for (c = 0; c < n; c++) {
-      u = c + 0.5; v = r + 0.5;
-      if (poprawki) { s = su = sv = 0; for (k = 0; k < poprawki.length; k++) { d = (poprawki[k][0] - u) * (poprawki[k][0] - u) + (poprawki[k][1] - v) * (poprawki[k][1] - v) + 1; d = 1 / (d * d); s += d; su += d * poprawki[k][2]; sv += d * poprawki[k][3]; } u += su / s; v += sv / s; }
-      w = 0; for (k = 0; k < 5; k++) { e = k ? 0.22 : 0; p = punkt(H, u + (k === 1 ? e : k === 2 ? -e : 0), v + (k === 3 ? e : k === 4 ? -e : 0)); w += ob.w_(p.x, p.y) * (k ? 1 : 2); }
+      z = miejsce(c + 0.5, r + 0.5, poprawki);
+      w = 0; for (k = 0; k < 5; k++) { e = k ? 0.22 : 0; p = punkt(H, z.u + (k === 1 ? e : k === 2 ? -e : 0), z.v + (k === 3 ? e : k === 4 ? -e : 0)); w += ob.w_(p.x, p.y) * (k ? 1 : 2); }
       pola[r * n + c] = w > 0 ? 1 : 0;
     }
-    wy = zPol(pola, n); if (wy) return wy;
-    var lustro = new Uint8Array(n * n); for (r = 0; r < n; r++) for (c = 0; c < n; c++) lustro[c * n + r] = pola[r * n + c];
-    wy = zPol(lustro, n); if (wy) { wy.lustro = true; return wy; }
+    wy = zLustrem(pola, n); if (wy) return wy;
     if (W.v >= 7) for (k = 0, X = 0, Y = 0; k < 18; k++) { X |= pola[Math.floor(k / 3) * n + n - 11 + k % 3] << k; Y |= pola[(n - 11 + k % 3) * n + Math.floor(k / 3)] << k; } // zapisany w kodzie numer wersji
     if (W.v >= 7) for (k = 0; k < WERSJE.length; k++) if (k + 7 !== W.v && Math.min(rozne(WERSJE[k], X), rozne(WERSJE[k], Y)) <= 3) return { wersja: k + 7 };
     return null;
   }
 
+  // Nieostre zdjecie: sasiednie pola zlewaja sie, wiec od jasnosci pola odejmujemy czesc jasnosci sasiadow
+  // i dopiero wtedy porownujemy ja ze srednia z okolicy.
+  function czytajRozmyte(ob, H, W, poprawki) {
+    var n = W.n, b = n + 2, N = n + 1, g = new Float64Array(b * b), ostre = new Float64Array(n * n), suma = new Float64Array(N * N), pola = new Uint8Array(n * n), SILY = [1, 2.5, 5], r, c, k, j, z, p, x, w, r0, r1, c0, c1, wy;
+    for (r = 0; r < b; r++) for (c = 0; c < b; c++) { // pola kodu z ramka na jedno pole marginesu
+      z = miejsce(c - 0.5, r - 0.5, poprawki); w = 0;
+      for (k = 0; k < 5; k++) { p = punkt(H, z.u + (k === 1 ? 0.2 : k === 2 ? -0.2 : 0), z.v + (k === 3 ? 0.2 : k === 4 ? -0.2 : 0)); w += ob.g[Math.max(0, Math.min(ob.h - 1, p.y | 0)) * ob.w + Math.max(0, Math.min(ob.w - 1, p.x | 0))] * (k ? 1 : 2); }
+      g[r * b + c] = w / 6;
+    }
+    for (k = 0; k < SILY.length; k++) {
+      for (r = 0; r < n; r++) for (c = 0; c < n; c++) {
+        j = (r + 1) * b + c + 1; x = ostre[r * n + c] = g[j] + SILY[k] * (g[j] - (g[j - 1] + g[j + 1] + g[j - b] + g[j + b]) / 4);
+        suma[(r + 1) * N + c + 1] = suma[(r + 1) * N + c] + suma[r * N + c + 1] - suma[r * N + c] + x;
+      }
+      for (r = 0; r < n; r++) for (c = 0; c < n; c++) {
+        r0 = Math.max(0, r - 4); r1 = Math.min(n, r + 5); c0 = Math.max(0, c - 4); c1 = Math.min(n, c + 5);
+        x = (suma[r1 * N + c1] - suma[r0 * N + c1] - suma[r1 * N + c0] + suma[r0 * N + c0]) / ((r1 - r0) * (c1 - c0));
+        pola[r * n + c] = (ostre[r * n + c] < x) !== ob.odwrocony ? 1 : 0;
+      }
+      wy = zLustrem(pola, n); if (wy) return wy;
+    }
+    return null;
+  }
+
   function zTrojki(ob, t) {
     var A = t.a, B = t.b, C = t.c, m1 = wielkosc(ob, A, B), m2 = wielkosc(ob, B, A), m3 = wielkosc(ob, A, C), m4 = wielkosc(ob, C, A);
-    if (!m1 && !m2 || !m3 && !m4) return null;
-    var p = Math.sqrt((A.x - B.x) * (A.x - B.x) + (A.y - B.y) * (A.y - B.y)) / ((m1 || m2) + (m2 || m1)) * 2, q = Math.sqrt((A.x - C.x) * (A.x - C.x) + (A.y - C.y) * (A.y - C.y)) / ((m3 || m4) + (m4 || m3)) * 2;
-    var szac = ((p + q) / 2 + 7 - 17) / 4, lista = [], v, H, k, W, s, baza = [A.x, A.y, B.x, B.y, C.x, C.y, B.x + C.x - A.x, B.y + C.y - A.y], byly = {}, m = (A.m + B.m + C.m) / 3, r4, kand, d, wy, j, pr, a;
-    var luz = Math.max(1, Math.ceil(szac * 0.12 + Math.abs(p - q) / 8));
-    for (v = Math.max(1, Math.round(szac) - luz); v <= Math.min(40, Math.round(szac) + luz); v++) { W = wzor(v); H = rzut(baza, W.n, W.n - 3.5); if (H) lista.push({ v: v, o: zgodnosc(ob, H, W, true) - Math.abs(v - szac) * 0.05 }); }
+    m1 = m1 || m2; m2 = m2 || m1; m3 = m3 || m4; m4 = m4 || m3; if (!m1 || !m3) return null;
+    var p = Math.sqrt(((A.x - B.x) * (A.x - B.x) + (A.y - B.y) * (A.y - B.y)) / (m1 * m2)), q = Math.sqrt(((A.x - C.x) * (A.x - C.x) + (A.y - C.y) * (A.y - C.y)) / (m3 * m4));
+    var szac = ((p + q) / 2 + 7 - 17) / 4, m = (A.m + B.m + C.m) / 3, luz = Math.max(1, Math.ceil(szac * 0.12 + Math.abs(p - q) / 8)), bazy = [], naj = {}, lista = [], byly = {}, v, k, j, s, H, W, baza, a, r4, kand, d, wy, pr, r, c, z, g, o;
+    // Czwarty rog: jak w rownolegloboku albo z perspektywy. Blizsza strona kodu ma wieksze pola, a z ich stosunku
+    // wychodza wagi naroznikow wzgledem A: pierwiastek z ilorazu wielkosci pol na obu koncach boku.
+    function rog(wb, wc) { var wd = wb + wc - 1; if (wd > 0.3) bazy.push([A.x, A.y, B.x, B.y, C.x, C.y, (wb * B.x + wc * C.x - A.x) / wd, (wb * B.y + wc * C.y - A.y) / wd]); }
+    rog(1, 1); rog(Math.sqrt(m1 / m2), Math.sqrt(m3 / m4));
+    for (v = Math.max(1, Math.round(szac) - luz); v <= Math.min(40, Math.round(szac) + luz); v++) for (W = wzor(v), k = 0; k < bazy.length; k++) {
+      H = rzut(bazy[k], W.n, W.n - 3.5); if (!H) continue; o = zgodnosc(ob, H, W) - Math.abs(v - szac) * 0.05;
+      if (!naj[v]) lista.push(naj[v] = { v: v, o: o, baza: bazy[k] }); else if (o > naj[v].o) { naj[v].o = o; naj[v].baza = bazy[k]; } // dla kazdej wersji lepszy z dwoch rogow
+    }
     lista.sort(function (x1, x2) { return x2.o - x1.o; }); lista = lista.slice(0, 4);
-    if (!lista.length || !naroznikiPasuja(ob, rzut(baza, wzor(lista[0].v).n, wzor(lista[0].v).n - 3.5), wzor(lista[0].v).n)) return null;
+    for (k = 0, a = false; k < Math.min(2, lista.length) && !a; k++) { W = wzor(lista[k].v); a = naroznikiPasuja(ob, rzut(lista[k].baza, W.n, W.n - 3.5), W.n); }
+    if (!a) return null;
     for (k = 0; k < lista.length; k++) {
       if (Date.now() > ob.koniec) return null;
-      v = lista[k].v; if (byly[v]) continue; byly[v] = 1; W = wzor(v); H = rzut(baza, W.n, W.n - 3.5); r4 = W.n - 3.5; kand = [baza.slice()];
+      v = lista[k].v; if (byly[v]) continue; byly[v] = 1; W = wzor(v); baza = lista[k].baza; r4 = W.n - 3.5; H = rzut(baza, W.n, r4); if (!H) continue; kand = [baza.slice()];
       if (v > 1) { // prawy dolny wzor wyrownujacy daje perspektywe
         a = W.n - 6.5; s = wyrownanie(ob, H, W.n, a, a, Math.min(14, 3 + W.n * 0.12));
-        if (s.length) { r4 = a; kand = s.map(function (o) { var z = punkt(H, a + o.u, a + o.v); return [A.x, A.y, B.x, B.y, C.x, C.y, z.x, z.y]; }); }
+        if (s.length) { r4 = a; kand = s.map(function (w) { var e = punkt(H, a + w.u, a + w.v); return [A.x, A.y, B.x, B.y, C.x, C.y, e.x, e.y]; }); }
       }
       for (j = 0; j < kand.length; j++) {
         d = dostroj(ob, kand[j], W, r4, m); if (!d || d.o < 0.42) continue;
         wy = czytaj(ob, d.H, W, null);
-        if (wy && wy.wersja) { if (!byly[wy.wersja]) lista.splice(k + 1, 0, { v: wy.wersja, o: 1 }); wy = null; }
+        if (wy && wy.wersja) { if (!byly[wy.wersja]) lista.splice(k + 1, 0, { v: wy.wersja, o: 1, baza: naj[wy.wersja] ? naj[wy.wersja].baza : lista[0].baza }); wy = null; }
+        if (!wy) wy = czytajRozmyte(ob, d.H, W, null);
         if (!wy && v > 1) { // pogiety papier: miejscowe poprawki z kazdego wzoru wyrownujacego
           pr = [[3.5, 3.5, 0, 0], [W.n - 3.5, 3.5, 0, 0], [3.5, W.n - 3.5, 0, 0]]; a = W.srodki;
-          for (s = 0; s < a.length * a.length; s++) { var r = Math.floor(s / a.length), c = s % a.length; if (W.pola[a[r] * W.n + a[c]] !== 2 || a[r] === 6 && (a[c] === 6 || c === a.length - 1) || a[c] === 6 && r === a.length - 1) continue; var z = wyrownanie(ob, d.H, W.n, a[c] + 0.5, a[r] + 0.5, 2)[0]; if (z && z.s > 0.6) pr.push([a[c] + 0.5, a[r] + 0.5, z.u, z.v]); }
-          if (pr.length > 3) wy = czytaj(ob, d.H, W, pr); if (wy && wy.wersja) wy = null;
+          for (s = 0; s < a.length * a.length; s++) { r = Math.floor(s / a.length); c = s % a.length; if (!r && !c || !r && c === a.length - 1 || !c && r === a.length - 1) continue; z = wyrownanie(ob, d.H, W.n, a[c] + 0.5, a[r] + 0.5, 2)[0]; if (z && z.s > 0.6) pr.push([a[c] + 0.5, a[r] + 0.5, z.u, z.v]); }
+          if (pr.length > 3) { wy = czytaj(ob, d.H, W, pr); if (!wy || wy.wersja) wy = czytajRozmyte(ob, d.H, W, pr); }
         }
-        if (wy) { var g = [punkt(d.H, 0, 0), punkt(d.H, W.n, 0), punkt(d.H, W.n, W.n), punkt(d.H, 0, W.n)]; if (wy.lustro) g = [g[0], g[3], g[2], g[1]]; return { data: wy.tekst, rogi: g }; }
+        if (wy) { g = [punkt(d.H, 0, 0), punkt(d.H, W.n, 0), punkt(d.H, W.n, W.n), punkt(d.H, 0, W.n)]; if (wy.lustro) g = [g[0], g[3], g[2], g[1]]; return { data: wy.tekst, rogi: g }; }
       }
     }
     return null;
@@ -342,8 +407,8 @@ var qrOdczyt = (function () {
   function szukaj(g, w, h, max, koniec) {
     var wy = [], t, k, j, ob, zn, tr, r, zajete;
     function wSrodku(p, q) { var s = 0, e, a, b; for (e = 0; e < 4; e++) { a = q[e]; b = q[(e + 1) % 4]; s += (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) > 0 ? 1 : -1; } return Math.abs(s) === 4; }
-    for (t = 0; t < 4; t++) { // prog miejscowy i wspolny, kod ciemny na jasnym i odwrotny
-      ob = new Obraz(prog(g, w, h, t % 2, t > 1), w, h); ob.koniec = koniec; zn = narozniki(ob); if (zn.length < 3) continue; tr = trojki(zn);
+    for (t = 0; t < 6; t++) { // trzy rodzaje progu, najpierw kod ciemny na jasnym, potem odwrotny
+      ob = new Obraz(prog(g, w, h, t % 3, t > 2), w, h, g, t > 2); ob.koniec = koniec; zn = narozniki(ob); if (zn.length < 3) continue; tr = trojki(zn);
       for (k = 0; k < tr.length; k++) {
         zajete = false; for (j = 0; j < wy.length && !zajete; j++) zajete = wSrodku(tr[k].a, wy[j].rogi) || wSrodku(tr[k].b, wy[j].rogi) || wSrodku(tr[k].c, wy[j].rogi);
         if (zajete) continue; if (Date.now() > koniec) return wy;

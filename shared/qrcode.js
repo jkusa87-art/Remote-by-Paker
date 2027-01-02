@@ -37,13 +37,31 @@ var qrcode = (function () {
   function miejsce(v, p) { return pojemnosc(v) - KOREKCJA[v - 1][p] * BLOKI[v - 1][p]; }
   function licznik(tryb, v) { var z = v < 10 ? 0 : v < 27 ? 1 : 2; return tryb === 1 ? [10, 12, 14][z] : tryb === 2 ? [9, 11, 13][z] : z ? 16 : 8; }
 
-  function kawalek(s) { // najkrotszy zapis: cyfry, duze litery albo bajty
-    var tryb = /^[0-9]+$/.test(s) ? 1 : /^[0-9A-Z $%*+\-.\/:]+$/.test(s) ? 2 : 4, bity = [], k, b;
+  function kawalek(s, tryb) { // zapis jednego odcinka: 1 = cyfry, 2 = duze litery, 4 = bajty
+    var bity = [], k, b;
     function dodaj(w, n) { while (n--) bity.push(w >> n & 1); }
     if (tryb === 1) for (k = 0; k < s.length; k += 3) { b = s.substr(k, 3); dodaj(parseInt(b, 10), b.length * 3 + 1); }
     else if (tryb === 2) for (k = 0; k < s.length; k += 2) { if (k + 1 < s.length) dodaj(ZNAKI.indexOf(s.charAt(k)) * 45 + ZNAKI.indexOf(s.charAt(k + 1)), 11); else dodaj(ZNAKI.indexOf(s.charAt(k)), 6); }
     else { b = utf8(s); for (k = 0; k < b.length; k++) dodaj(b[k], 8); return { tryb: 4, ile: b.length, bity: bity }; }
     return { tryb: tryb, ile: s.length, bity: bity };
+  }
+  // Podzial tresci na odcinki tak, by calosc byla jak najkrotsza. Koszty w szostych czesciach bitu: cyfra 20, duza litera 33, bajt 48.
+  function podziel(s, v) {
+    var T = [1, 2, 4], zn = s.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]/g) || [], start = [], koszt, nowy, skad = [], k, a, b, c, w, cz = [], t, od;
+    if (!zn.length) return [kawalek(s, 4)];
+    for (a = 0; a < 3; a++) start.push((4 + licznik(T[a], v)) * 6);
+    koszt = [Infinity, Infinity, Infinity];
+    for (k = 0; k < zn.length; k++) {
+      w = [/^[0-9]$/.test(zn[k]) ? 20 : Infinity, zn[k].length === 1 && ZNAKI.indexOf(zn[k]) >= 0 ? 33 : Infinity, 48 * utf8(zn[k]).length]; nowy = []; skad.push([]);
+      for (a = 0; a < 3; a++) {
+        nowy.push(Infinity); skad[k].push(a);
+        for (b = 0; b < 3; b++) { c = (k ? a === b ? koszt[b] : Math.ceil(koszt[b] / 6) * 6 + start[a] : a === b ? start[a] : Infinity) + w[a]; if (c < nowy[a] || (c === nowy[a] && a === b)) { nowy[a] = c; skad[k][a] = b; } }
+      }
+      koszt = nowy;
+    }
+    a = 2; for (b = 1; b >= 0; b--) if (Math.ceil(koszt[b] / 6) < Math.ceil(koszt[a] / 6)) a = b;
+    for (k = zn.length - 1, od = zn.length; k >= 0; k--) { t = a; a = skad[k][a]; if (!k || a !== t) { cz.unshift(kawalek(zn.slice(k, od).join(''), T[t])); od = k; } }
+    return cz;
   }
   function dlugosc(cz, v) { var n = 0, k, l; for (k = 0; k < cz.length; k++) { l = licznik(cz[k].tryb, v); if (cz[k].ile >= 1 << l) return Infinity; n += 4 + l + cz[k].bity.length; } return n; }
 
@@ -94,10 +112,18 @@ var qrcode = (function () {
   }
 
   function qrcode(wersja, poziom) {
-    var cz = [], pole = null, p = POZIOM[poziom]; if (p === undefined) p = 1;
+    var tresc = [], pole = null, p = POZIOM[poziom]; if (p === undefined) p = 1;
     var o = {
-      addData: function (s) { cz.push(kawalek(String(s))); pole = null; },
-      make: function () { var v = wersja || 1; while (v <= 40 && dlugosc(cz, v) > miejsce(v, p) * 8) { if (wersja) throw new Error('QR: za dluga tresc'); v++; } if (v > 40) throw new Error('QR: za dluga tresc'); pole = rysuj(slowa(cz, v, p), v, p); },
+      addData: function (s) { tresc.push(String(s)); pole = null; },
+      make: function () {
+        var v = wersja || 1, cz, prog = 0, k;
+        for (; v <= 40; v++) {
+          k = v < 10 ? 1 : v < 27 ? 2 : 3; if (k !== prog) { prog = k; cz = []; for (k = 0; k < tresc.length; k++) cz = cz.concat(podziel(tresc[k], v)); } // dlugosc licznikow zmienia sie przy wersjach 10 i 27
+          if (dlugosc(cz, v) <= miejsce(v, p) * 8) break;
+          if (wersja) throw new Error('QR: za dluga tresc');
+        }
+        if (v > 40) throw new Error('QR: za dluga tresc'); pole = rysuj(slowa(cz, v, p), v, p);
+      },
       getModuleCount: function () { return pole ? pole.length : 0; },
       isDark: function (r, c) { if (!pole || r < 0 || c < 0 || r >= pole.length || c >= pole.length) throw new Error(r + ',' + c); return pole[r][c] === 1; },
       createSvgTag: function (a, b) { // { cellSize, margin, scalable }: margin w tych samych jednostkach co cellSize
