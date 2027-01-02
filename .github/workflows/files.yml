@@ -34,6 +34,7 @@ jobs:
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             xvfb-run -a -s "-screen 0 1280x900x24" node tests/files/phone.js shots
+            bash tests/silnik.sh io.github.jkusa87art.remote io.github.jkusa87art.remote.MainActivity
       - if: always()
         run: |
           which convert >/dev/null || sudo apt-get install -y -q imagemagick >/dev/null 2>&1

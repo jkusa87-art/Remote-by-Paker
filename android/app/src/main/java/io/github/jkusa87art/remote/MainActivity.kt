@@ -68,6 +68,8 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        private var goneAt = -60_000L
+        private var again = false // okno po zamknięciu silnika strony: link, który je otworzył, już został użyty
         const val REQ_CAM = 11
         const val REQ_FILE = 12
         const val REQ_PROJ = 13
@@ -96,6 +98,13 @@ class MainActivity : Activity() {
         s.allowContentAccess = false
 
         web.webViewClient = object : WebViewClient() {
+            /* Gdy systemowi zabraknie pamięci, zamyka proces strony. Bez tej obsługi Android zamykał wtedy cały program, razem z trwającym połączeniem. */
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                android.util.Log.w("PakerRemote", "WebView renderer gone, crash=" + detail.didCrash())
+                (view.parent as? android.view.ViewGroup)?.removeView(view)
+                ready = false; gone = true; if (shown) window.decorView.post { revive() }
+                return true
+            }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (request.url.host == HOST) return false
@@ -137,7 +146,7 @@ class MainActivity : Activity() {
         web.addJavascriptInterface(files, "PakerFilesAndroid")
         Hub.listener = { ev -> runOnUiThread { if (ready) web.evaluateJavascript("window.PakerHostEvent&&PakerHostEvent(" + JSONObject.quote(ev.toString()) + ")", null) } }
         web.loadUrl("https://$HOST/assets/index.html")
-        handleIntent(intent)
+        if (again) again = false else handleIntent(intent)
         // zmiana sieci (Wi-Fi w domu, internet komórkowy poza domem): Home Assistant łączy się od nowa od razu
         netWatch = object : ConnectivityManager.NetworkCallback() {
             private var last: Network? = null
@@ -153,7 +162,16 @@ class MainActivity : Activity() {
         if (video != null) { video?.let { (it.parent as? ViewGroup)?.removeView(it) }; video = null; videoEnd?.onCustomViewHidden(); videoEnd = null }
         else if (home.shown) home.goBack() else @Suppress("DEPRECATION") super.onBackPressed()
     }
-    override fun onStop() { super.onStop(); homeEvent("pause") }
+    private var gone = false
+    /** Okno od nowa: od razu, gdy je widać, a w tle dopiero po powrocie. Usługa działa przez cały czas. */
+    private fun revive() {
+        if (!gone || isFinishing || isDestroyed) return
+        gone = false; val now = android.os.SystemClock.elapsedRealtime(); val often = now - goneAt < 10_000; goneAt = now
+        if (often) finish() else { again = true; recreate() } // pada raz za razem: nie kręcimy się w kółko
+    }
+    private var shown = false
+    override fun onStart() { super.onStart(); shown = true; if (gone) window.decorView.post { revive() } }
+    override fun onStop() { super.onStop(); shown = false; homeEvent("pause") }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleIntent(intent) }
     private fun handleIntent(i: Intent?) {

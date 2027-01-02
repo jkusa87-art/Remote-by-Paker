@@ -84,6 +84,8 @@ class HomeView(private val a: Activity, private val chrome: WebChromeClient, pri
         }
         w.webChromeClient = chrome
         w.webViewClient = object : WebViewClient() {
+            // brak pamięci: okno programu i tak wczytuje się od nowa (MainActivity)
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean { removeView(view); return true }
             private fun mine(u: Uri) = u.scheme == "http" && u.host == "127.0.0.1" && u.port == Uri.parse(url).port
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (mine(request.url)) return false
